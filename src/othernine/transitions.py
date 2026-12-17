@@ -103,6 +103,15 @@ def match_transitions(match: Match) -> tuple[pd.DataFrame, np.ndarray, dict[int,
         # How far the opponent moved the ball towards the losing team's goal (-x), in metres.
         bx = ball_norm[team][f0:stop + 1, 0]
         progress = float(bx[0] - np.nanmin(bx)) if len(bx) and not np.isnan(bx).all() else np.nan
+        # Fixed horizon: ground conceded by 5 s, only when the window lasts 5 s (no regain or
+        # dead ball before), so the measure does not depend on how the window ended.
+        h = int(5 * FPS)
+        # Outcome after the predictor: ground conceded between 3 s and 8 s.
+        a3, a8 = 3 * FPS, 8 * FPS
+        progress_3_8 = (float(bx[a3] - np.nanmin(bx[a3:a8 + 1]))
+                        if len(bx) > a8 and not np.isnan(bx[a3:a8 + 1]).all() else np.nan)
+        progress_5s = (float(bx[0] - np.nanmin(bx[:h + 1]))
+                       if len(bx) > h and not np.isnan(bx[:h + 1]).all() else np.nan)
 
         # Pressing reaction of the losing team.
         e = eng[(eng.team_id == team) & (eng.frame_start >= f0) & (eng.frame_start <= stop)]
@@ -168,6 +177,8 @@ def match_transitions(match: Match) -> tuple[pd.DataFrame, np.ndarray, dict[int,
             "gap_slot_distance_m": gap_dist, "gap_time_s": gap_time,
             "established": established,
             "ball_progress_m": progress,
+            "ball_progress_5s_m": progress_5s,
+            "ball_progress_3_8s_m": progress_3_8,
             "window_s": (stop - f0) / FPS,
             "outcome": outcome,
         })
@@ -178,3 +189,49 @@ def match_transitions(match: Match) -> tuple[pd.DataFrame, np.ndarray, dict[int,
         table["gap_player"] = table.gap_player_id.map(names)
         table["gap_player_role"] = table.gap_player_id.map(roles)
     return table, np.array(curves).reshape(-1, n_window + 1), shapes
+
+
+DEFENDER_RECOVERED_M = 1.0   # within 1 m of his own organised median deviation
+
+
+def defender_recovery(match: Match, losses: pd.DataFrame,
+                      shapes: dict[int, TeamShape]) -> pd.DataFrame:
+    """One row per (loss, outfield defender of the losing team).
+
+    excess_t = deviation from his slot minus his own median deviation in organised defending,
+    so 0 means "as settled as he usually is". recovery_s is the first time from which his excess
+    stays within DEFENDER_RECOVERED_M for RECOVERED_HOLD_S, inside the loss window.
+    """
+    hold = int(RECOVERED_HOLD_S * FPS)
+    rows = []
+    medians = {}
+    for team, shape in shapes.items():
+        with np.errstate(all="ignore"):
+            medians[team] = np.nanmedian(np.where(shape.organised[:, None], shape.deviation,
+                                                  np.nan), axis=0)
+    for _, loss in losses.iterrows():
+        team = int(loss.team_id)
+        shape = shapes[team]
+        f0 = int(loss.frame)
+        n = int(round(loss.window_s * FPS)) + 1
+        dev = shape.deviation[f0:f0 + n] - medians[team][None]
+        for q, p in enumerate(shape.players):
+            series = dev[:, q]
+            if np.isnan(series[0]) or np.isnan(medians[team][q]):
+                continue
+            ok = series <= DEFENDER_RECOVERED_M
+            rec = np.nan
+            for t in range(0, len(ok) - hold + 1):
+                if ok[t:t + hold].all():
+                    rec = t / FPS
+                    break
+            rows.append({
+                "match_id": match.match_id, "event_id": loss.event_id, "team": loss.team,
+                "player_id": int(match.player_ids[p]), "player": match.player_name[p],
+                "role": match.player_role[p], "window_s": loss.window_s,
+                "excess_0s": series[0],
+                "excess_3s": series[3 * FPS] if len(series) > 3 * FPS else np.nan,
+                "recovery_s": rec,
+                "censored": bool(np.isnan(rec)),
+            })
+    return pd.DataFrame(rows)
