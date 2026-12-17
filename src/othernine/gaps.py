@@ -75,11 +75,7 @@ def match_breaks(match: Match, shapes: dict[int, TeamShape] | None = None,
     poss = ev[ev.event_type == "player_possession"].sort_values("frame_start")
     breaks = poss[poss.furthest_line_break.notna() & poss.defensive_structure.notna()]
 
-    medians = {}
-    for team, shape in shapes.items():
-        org = np.where(shape.organised[:, None], shape.deviation, np.nan)
-        with np.errstate(all="ignore"):
-            medians[team] = np.nanmedian(org, axis=0)
+    medians = {team: shape.player_median for team, shape in shapes.items()}
 
     break_frames = poss.loc[poss.furthest_line_break.notna(), "frame_end"].to_numpy()
     rows = []

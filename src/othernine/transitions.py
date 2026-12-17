@@ -19,7 +19,7 @@ from .shape import TeamShape, normalise, team_shape
 
 WINDOW_S = 10.0
 PRESS_WINDOW_S = 5.0
-RECOVERED_EXCESS_M = 0.5     # shape error within 0.5 m of the settled baseline
+RECOVERED_EXCESS_M = 0.5     # team shape debt within 0.5 m of settled
 RECOVERED_HOLD_S = 1.0       # ... for one second
 
 
@@ -120,7 +120,7 @@ def match_transitions(match: Match) -> tuple[pd.DataFrame, np.ndarray, dict[int,
         # Shape reformation.
         shape = shapes[team]
         curve = np.full(n_window + 1, np.nan)
-        seg = shape.error[f0:stop + 1] - shape.baseline
+        seg = shape.debt[f0:stop + 1]
         curve[:len(seg)] = seg[:n_window + 1]
         curves.append(curve)
 
@@ -204,11 +204,7 @@ def defender_recovery(match: Match, losses: pd.DataFrame,
     """
     hold = int(RECOVERED_HOLD_S * FPS)
     rows = []
-    medians = {}
-    for team, shape in shapes.items():
-        with np.errstate(all="ignore"):
-            medians[team] = np.nanmedian(np.where(shape.organised[:, None], shape.deviation,
-                                                  np.nan), axis=0)
+    medians = {team: shape.player_median for team, shape in shapes.items()}
     for _, loss in losses.iterrows():
         team = int(loss.team_id)
         shape = shapes[team]

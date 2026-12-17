@@ -7,9 +7,10 @@ frames, with the team attacking towards +x. At any frame, a player's deviation i
 between where he is relative to the centroid and where his slot is. The team's shape error is the
 mean deviation of its outfield players.
 
-The template is deliberately simple: one slot per player, no conditioning on the ball. Its own
-noise is measured as the baseline, the median shape error during organised defending, so every
-number we report is an excess over what the team shows when it is settled.
+Slots are conditioned on a 3 x 3 ball zone (a block shifts with the ball). Every player also has
+his own usual deviation, his median in organised defending (a full-back who always roams is not
+"out of shape" when he roams). Shape debt at a frame is the mean, over the team's outfield
+players, of (deviation - his own median): 0 means the team is as settled as it usually is.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ class TeamShape:
     deviation: np.ndarray     # (F, Q) distance from slot, NaN when absent or slot-less
     error: np.ndarray         # (F,) mean deviation over outfield players
     baseline: float           # median error over organised frames
+    player_median: np.ndarray # (Q,) each player's median deviation in organised frames
+    debt: np.ndarray          # (F,) shape debt: mean over players of (deviation - own median)
     zone_slots: np.ndarray    # (9, Q, 2) slots per ball zone
     zone: np.ndarray          # (F,) ball zone per frame, -1 unknown
 
@@ -108,5 +111,8 @@ def team_shape(match: Match, team_id: int) -> TeamShape:
     with np.errstate(all="ignore"):
         error = np.nanmean(deviation, axis=1)
     baseline = float(np.nanmedian(error[organised]))
+    with np.errstate(all="ignore"):
+        player_median = np.nanmedian(np.where(organised[:, None], deviation, np.nan), axis=0)
+        debt = np.nanmean(deviation - player_median[None], axis=1)
     return TeamShape(team_id, players, norm, slots, organised, deviation, error, baseline,
-                     zone_slots, zone)
+                     player_median, debt, zone_slots, zone)
