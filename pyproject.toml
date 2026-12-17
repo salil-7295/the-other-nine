@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,8 +7,9 @@ name = "othernine"
 version = "0.1.0"
 description = "Per-defender shape deviation and recovery after possession losses, from SkillCorner tracking"
 readme = "README.md"
-license = { file = "LICENSE.md" }
-requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.md"]
+requires-python = ">=3.11"
 dependencies = ["numpy==2.4.6", "pandas==3.1.2", "matplotlib==3.11.2"]
 
 [project.optional-dependencies]
