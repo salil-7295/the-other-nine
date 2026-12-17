@@ -52,7 +52,8 @@ from own slot beyond his usual, by role.*
   and 2.1 m after 10 s (Fig. 2a).
 - **Debt at 3 s costs ground.** Comparing losses in the same third, the loosest third of teams
   concede 4.6 m more than the tightest between 3 s and 8 s (95% CI 2.3 to 7.0). The gap holds in
-  every third: own third +5.0 m, middle +3.6 m, attacking +5.7 m (Fig. 2b).
+  every third: own third +5.0 m, middle +3.6 m, attacking +5.7 m (Fig. 2b). Measuring debt
+  against the team's average deviation instead of each player's gives +4.8 m.
 - **Full-backs and wingers carry the debt.** Defensive midfielders are back within 0.8–1.1 m of
   their usual at 3 s; full-backs, wingers and wing-backs are 1.8–3.2 m away (Fig. 2c).
 - **It is a team habit.** Team debt at 3 s correlates ρ = 0.66 between two halves of each
