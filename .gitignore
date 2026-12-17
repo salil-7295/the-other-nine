@@ -1,0 +1,10 @@
+# SkillCorner data is never committed: fetch it with scripts/get_data.sh
+data/*
+!data/README.md
+outputs/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+*.egg-info/
