@@ -73,7 +73,8 @@ def convex_hull(points: np.ndarray) -> np.ndarray:
     return np.array(hull + hull[:1])
 
 
-def hero_figure(data_dir, out_path: Path, losses: pd.DataFrame, match_id=None, frame=None):
+def hero_figure(data_dir, out_path: Path, losses: pd.DataFrame, match_id=None, frame=None,
+                moments=None, title=True, legend=True):
     match_id = match_id or HERO["match_id"]
     frame = frame or HERO["frame"]
     match = load_match(match_id, data_dir, Path(out_path).parent.parent / "cache")
@@ -85,8 +86,10 @@ def hero_figure(data_dir, out_path: Path, losses: pd.DataFrame, match_id=None, f
     ball = normalise(match, team, match.ball)
 
     roles = match.player_role[shape.players]
-    moments = [(0, "the loss"), (3, "+3 s"), (8, "+8 s")]
-    fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.9))
+    moments = moments or [(0, "the loss"), (3, "+3 s"), (8, "+8 s")]
+    fig, axes = plt.subplots(1, len(moments), figsize=(4.5 * len(moments), 3.9),
+                             squeeze=False)
+    axes = axes[0]
     for ax, (sec, label) in zip(axes, moments):
         f = frame + sec * FPS
         draw_pitch(ax, match.meta["pitch_length"], match.meta["pitch_width"])
@@ -115,22 +118,24 @@ def hero_figure(data_dir, out_path: Path, losses: pd.DataFrame, match_id=None, f
         ax.scatter(*ball[f], s=26, color=INK, edgecolor="white", linewidth=1.0, zorder=8)
         ax.set_title(f"{label}   ·   shape debt {shape.debt[f]:.1f} m", fontsize=10,
                      color=INK, loc="left", pad=4)
-    fig.suptitle(
-        f"{row.team} (blue, defending the left goal) lose the ball high against "
-        f"{row.opponent}. Dashed outline: their settled shape for this ball zone. "
-        f"Arrows: the three players furthest from their slots.",
-        x=0.012, y=0.995, ha="left", fontsize=10.5, color=INK)
-    handles = [
-        plt.Line2D([], [], marker="o", ls="", color=BLUE, label=f"{row.team}"),
-        plt.matplotlib.patches.Patch(facecolor=BLUE_LIGHT, alpha=0.5, label="their real shape"),
-        plt.Line2D([], [], color=BLUE, ls="--", lw=1.3, label="their settled shape"),
-        plt.Line2D([], [], color=ORANGE, lw=1.8, marker=">", ms=5,
-                   label="slot → player (3 furthest)"),
-        plt.Line2D([], [], marker="o", ls="", color=GREY, label=f"{row.opponent}"),
-        plt.Line2D([], [], color=INK, lw=1.0, ls=":", marker="o", ms=4, label="ball path"),
-    ]
-    fig.legend(handles=handles, loc="lower center", ncol=6, frameon=False, fontsize=9,
-               bbox_to_anchor=(0.5, -0.02))
+    if title:
+        fig.suptitle(
+            f"{row.team} (blue, defending the left goal) lose the ball high against "
+            f"{row.opponent}. Dashed outline: their settled shape for this ball zone. "
+            f"Arrows: the three players furthest from their slots.",
+            x=0.012, y=0.995, ha="left", fontsize=10.5, color=INK)
+    if legend:
+        handles = [
+            plt.Line2D([], [], marker="o", ls="", color=BLUE, label=f"{row.team}"),
+            plt.matplotlib.patches.Patch(facecolor=BLUE_LIGHT, alpha=0.5, label="their real shape"),
+            plt.Line2D([], [], color=BLUE, ls="--", lw=1.3, label="their settled shape"),
+            plt.Line2D([], [], color=ORANGE, lw=1.8, marker=">", ms=5,
+                       label="slot → player (3 furthest)"),
+            plt.Line2D([], [], marker="o", ls="", color=GREY, label=f"{row.opponent}"),
+            plt.Line2D([], [], color=INK, lw=1.0, ls=":", marker="o", ms=4, label="ball path"),
+        ]
+        fig.legend(handles=handles, loc="lower center", ncol=6, frameon=False, fontsize=9,
+                   bbox_to_anchor=(0.5, -0.02))
     fig.tight_layout(rect=(0, 0.05, 1, 0.95))
     fig.savefig(out_path, dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
