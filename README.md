@@ -20,12 +20,12 @@ othernine review 1996436 --open    # a real one, fetches 90 MB once
 
 ## Why
 
-After a loss, reviews look at the player who presses. The others get "track back!" and little else. A coach has five minutes and needs three things: who was needed at home, did he come, and which clip shows it.
+After a loss, reviews look at the presser. The others hear "track back!". A coach has five minutes and needs three things: who was needed at home, did he come, and which clip shows it.
 
 ## What you get
 
 - **Who was needed.** For every loss, the player whose run home was worth most, and how far he came in three seconds.
-- **Two clips to show.** A similar run was on offer, one man went, one did not. Often it is the same man.
+- **Two clips to show.** A similar run was on offer, one man went, one did not. In about one match in three it is the same man.
 - **Every loss on one chart,** with a replay. Move a player and see what another position would have been worth.
 - **The clip list for your video tool,** as a Sportscode-style timeline or a spreadsheet.
 
@@ -41,16 +41,16 @@ Details, and what we tried and dropped: [docs/method.md](docs/method.md).
 
 ## What we found
 
-The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan.md), then ran the test once on ten matches that had no part in the map.
+The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan.md), then ran the test once on ten others.
 
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **One man's price is about the right size.** With the ball, the attackers and the other nine held fixed, each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4).
-3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Among men equally far out, the one who matters most comes back no more than the rest.
-4. **Level with the ball is what counts.** Five metres back go with about 1.5% less danger for a man ahead of the ball, and next to nothing once he is behind it. Yet only one in four is level with that spot three seconds later.
+2. **One man's price is about the right size.** With the ball, the attackers and the other nine held fixed, each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4). *Checked afterwards.*
+3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Worth does not add to that: among men equally far out, the one who matters most came 4.4 m, the rest 4.5 m.
+4. **Level with the ball is what counts.** For a man caught ahead of the ball, the way home is the way back level with it. Five metres back go with about 1.6% less danger there, and next to nothing once he is behind the ball. Yet only one in four is level three seconds later. *Checked afterwards.*
 
-1 and 3 were the planned test. 2 and 4 were looked at afterwards, on the same matches.
+1 and the first half of 3 were the planned test. The rest was looked at afterwards, on the same matches.
 
 ## What did not work
 
