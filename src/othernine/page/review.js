@@ -87,6 +87,19 @@
     );
   })();
   const P = p => `${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`;
+  // Where a label covers the least: the first free place, else the one with the smallest overlap.
+  const place = (text, size, options, taken) => {
+    const w = text.length * size * 0.28,
+      h = size * 0.5;
+    const box = ([x, y]) => [x - w, y - h, x + w, y + h];
+    const overlap = (a, b) =>
+      Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
+      Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    const cost = q => taken.reduce((sum, b) => sum + overlap(box(q), b), 0);
+    const best = options.find(q => cost(q) < 0.5) || options.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    taken.push(box(best));
+    return best;
+  };
   const draw = (svg, tm, m, t, o = {}) => {
     const ball = ballAt(m, t),
       carry = m.carries.find(c => t >= c[0] && t <= c[1]),
@@ -126,7 +139,6 @@
     });
     const order = m.nine.map((r, i) => i).sort((a, b) => (a === m.key) - (b === m.key)),
       spots = [];
-    let title = "";
     for (const i of order) {
       // the run of the first three seconds
       const r = m.nine[i],
@@ -155,23 +167,30 @@
       out.push(
         `<text x="${p[0]}" y="${-p[1] + 0.68}" text-anchor="middle" font-size="1.85" font-weight="700" fill="${guess ? "#22313f" : "#fff"}">${player(tm, r).n || ""}</text>`,
       );
-      const under = isKey && Math.hypot(p[0] - h[0], p[1] + 3 - h[1]) < 6; // keep clear of the house
-      if (isKey)
-        title = `<text x="${Math.min(Math.max(p[0], -46), 46)}" y="${under ? -p[1] + 4.2 : -p[1] - 2.7}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(player(tm, r).name)}</text>`;
     }
     if (ball)
       out.push(
         `<circle cx="${ball[0]}" cy="${-ball[1]}" r=".95" fill="#15202b" stroke="#fff" stroke-width=".35"/>`,
       );
-    const free = ([x, y]) => Math.min(...spots.map(q => Math.hypot(q[0] - x, q[1] - y))); // the label goes where nobody stands
-    const [lx, ly] = [
-      [0, -3.4],
-      [0, 3.2],
-      [4.6, -0.6],
-      [-4.6, -0.6],
-    ]
-      .map(d => [h[0] + d[0], h[1] + d[1]])
-      .sort((a, b) => free(b) - free(a))[0];
+    const man = (o.moved && o.moved[m.key]) || at(m, key.xy, t),
+      taken = spots.map(q => [q[0] - 1.9, q[1] - 1.9, q[0] + 1.9, q[1] + 1.9]);
+    taken.push([h[0] - 1.8, h[1] - 1.8, h[0] + 1.8, h[1] + 1.8]);
+    const around = (q, up, side) => [
+      [q[0], q[1] + up],
+      [q[0], q[1] - up],
+      [q[0] + side, q[1]],
+      [q[0] - side, q[1]],
+    ];
+    let title = "";
+    if (man) {
+      const name = player(tm, key).name,
+        inside = around(man, 3.4, 2.6 + name.length * 0.62).filter(
+          q => Math.abs(q[0]) < 53 && Math.abs(q[1]) < 36,
+        ),
+        [x, y] = place(name, 2.2, inside, taken);
+      title = `<text x="${x}" y="${-y + 0.75}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(name)}</text>`;
+    }
+    const [lx, ly] = place("home", 2.1, around(h, 3.2, 4.6), taken);
     out.push(
       `<path d="M${h[0] - 1.5},${-h[1] + 0.2}l1.5-1.5 1.5 1.5v1.6h-3z" fill="#fff" stroke="${ACCENT}" stroke-width=".45" stroke-linejoin="round"/>`,
     );

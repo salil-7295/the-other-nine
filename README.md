@@ -6,7 +6,7 @@
 
 ![A real review: the same player, two similar chances to run home](docs/figures/review.png)
 
-*Auckland FC v Macarthur FC. Same player, same run on offer. Once he came back 12 m, once he did not.*
+*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he got from 15 m to 6 m from home in three seconds, once from 14 m to 13 m.*
 
 ## Try it
 

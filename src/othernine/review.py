@@ -142,13 +142,14 @@ def team_numbers(moments: list[dict], roles: list[str]) -> dict:
 def _pair(moments: list[dict]) -> list[int] | None:
     """Two losses with a similar run on offer (within 1.5% and 5 m): one man went, one did not.
 
-    Runs that matter and players the camera saw come first, the same man twice if possible. None if
-    the match has no such pair."""
+    The camera must have seen both men, at the loss and three seconds later: these are the two clips
+    somebody will show to a player. The same man twice if possible. None if there is no such pair."""
     went, stayed = [], []
     for i, m in enumerate(moments):
         k = m["nine"][m["key"]]
         sure = k["offered"] > 2 * (k["offered_se"] or 0) and k["offered"] >= 2
-        if not sure or k["on_camera"] < 0.7 or k["home_then"] < 8:
+        there = all(k["seen"][m["t0"] + round(s * FPS / STEP)] == "1" for s in (0, SECONDS))
+        if not sure or not there or k["on_camera"] < 0.7 or k["home_then"] < 8:
             continue
         made = _closer(k) / min(k["home_then"], HOME_SPEED * SECONDS)
         (went if made >= 0.4 else stayed if made <= 0.12 else []).append((i, k))
