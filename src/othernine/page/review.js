@@ -22,7 +22,7 @@
     all: false,
   };
   const SHORT = 8,
-    { STAYED, SEEN, closer, did, rivals, side, esc } = Engine;
+    { STAYED, SEEN, closer, did, rivals, esc } = Engine;
   const pct = v => (Math.abs(v) < 0.05 ? "0" : v.toFixed(1)) + "%";
   const full = w => (w >= 0 ? 100 * (1 - Math.exp(-w / 100)) : 100 * (Math.exp(-w / 100) - 1)); // per cent less (or more) danger for a sum of runs
   const THIRD = { attacking: "in the attacking third", middle: "in midfield", own: "in their own third" };
@@ -261,7 +261,7 @@
       (n.ahead
         ? `<p class="big">In ${n.losses} losses, players were caught ahead of the ball ${times(n.ahead)}. <b>They got level ${times(n.level)}</b>.</p>` +
           `<p class="small">That is ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} Level: back to where the ball was lost, within three seconds. Men who went to press are not counted.</p>` +
-          `<p class="small"><b>Get level, not deep.</b> On our map, five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. `
+          `<p class="small"><b>Why level?</b> On our map, five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. A check of the runs themselves, without the map, did not confirm it. So it is a reason to look at the clip, not a rule. `
         : `<p class="big">In ${n.losses} losses, nobody was caught ahead of the ball.</p><p class="small">`) +
       `<button type="button" id="first">Start with ${f.clock}, ${esc(label(team(), fk))}</button></p>` +
       `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far the player whose run was worth most was from home, on average: when the ball was lost, and three seconds later.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
@@ -284,7 +284,8 @@
       $("caption").scrollIntoView({ block: "center" });
     };
   };
-  const went = k => `He was ${k.home_then.toFixed(0)} m from home, then ${k.home_after.toFixed(0)} m, and ${side(k)}.`;
+  const went = k =>
+    `He was ${k.home_then.toFixed(0)} m from home, then ${k.home_after.toFixed(0)} m${k.ahead ? (k.level ? ", and level with the ball" : closer(k) >= Engine.CAME ? ", but not yet level with the ball" : ", and not level with the ball") : ""}.`;
   const pair = () => {
     const two = team().pair;
     $("pair").hidden = !two;
@@ -473,7 +474,8 @@
     });
     return best;
   };
-  // Why this man: the price is the difference between two places on the map, so show both.
+  // Why this man: the price is the step between two places, so say where both are. The map only knows
+  // differences: ten defenders are nearly always there, so one place alone has no meaning.
   const why = () => {
     const m = moment(),
       tm = team(),
@@ -481,16 +483,11 @@
       lost = ballAt(m, 0);
     if (!r.priced || r.pressed || !lost) return "";
     const end = [r.target[0] / 10, r.target[1] / 10],
-      from = at(m, r.xy, 0),
       far = end[0] - lost[0];
-    const where = v => (Math.abs(v) < 0.5 ? "level with the ball" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"} the ball`),
-      help = p => {
-        const v = -100 * Engine.value(MAP, p, lost);
-        return Math.abs(v) < 0.05 ? "makes no difference" : `goes with ${pct(Math.abs(v))} ${v > 0 ? "less" : "more"} danger`;
-      };
+    const where = v => (Math.abs(v) < 0.5 ? "level with the ball" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"} the ball`);
     const near = r === keyOf(m) ? rivals(m) : [];
     return (
-      `<p class="why"><b>Why ${pct(Math.max(r.offered, 0))} for ${esc(label(tm, r))}?</b> He was ${where(r.past)}: a man there ${help(from)}. Three seconds towards home would put him ${where(far)}: a man there ${help(end)}. The price is the step from one to the other.</p>` +
+      `<p class="why"><b>Why ${pct(Math.max(r.offered, 0))} for ${esc(label(tm, r))}?</b> He was ${where(r.past)} and ${r.home_then.toFixed(0)} m from home. Three seconds towards home would put him ${where(far)}. ${r.offered < 0.05 ? "On the map that step changes nothing, or costs a little." : "The price is that step on the map."}</p>` +
       (near.length
         ? `<p class="why"><b>Close call:</b> ${near.slice(0, 2).map(q => `${esc(label(tm, q))} (${pct(q.offered)})`).join(" and ")} ${near.length > 1 ? "were" : "was"} worth nearly as much. Look at ${near.length > 1 ? "them all" : "both"}.</p>`
         : "")
@@ -565,7 +562,7 @@
       return;
     }
     if (S.heat) {
-      el.innerHTML = `<b>The darker the orange, the more a man there helps</b> with the ball where it is now: up to ${(-100 * Math.min(...MAP.defend) * 1.1).toFixed(0)}% less danger than no man there. White: he helps little or not at all. Grey: too few examples.`;
+      el.innerHTML = `<b>The darker the orange, the less danger went with a man there,</b> with the ball where it is now. Compare two places: one place alone says nothing. Grey: too few examples.`;
       return;
     }
     const k = keyOf(m),

@@ -86,7 +86,7 @@ def main():
     c.set_ylim(-1.5, 3)
     c.set_yticks([-1, 0, 1, 2, 3], ["-1%", "0", "1%", "2%", "3%"])
     c.set_xlabel("behind the ball      metres      ahead of the ball")
-    title(c, "4. Level with the ball is what counts",
+    title(c, "4. On the map, level with the ball counts",
           "What five metres back are worth. Running deeper than\nthe ball adds next to nothing.")
     fig.subplots_adjust(left=.03, right=.985, top=.885, bottom=.065)
     fig.savefig(DOCS / "figures" / "evidence.png", dpi=150, facecolor="white")

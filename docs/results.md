@@ -1,6 +1,6 @@
 # Results
 
-Every number here comes from `othernine check -o docs/results.json`. The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
+Every number here comes from `othernine check -o docs/results.json`, except the section on the runs themselves, which uses all 20 matches (`make level`). The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
 
 What the ten test matches were used for before: an earlier version of this project, which measured team shape, ran on all 20 matches. The map was not learned on the test matches, and they played no part in its form or in the rules. The planned test was run once, on 18 December 2026, with a script whose fingerprint was committed together with the plan. The same test was then rebuilt inside the package (`othernine check`) and gives the same numbers.
 
@@ -79,6 +79,20 @@ By where the man is when the ball is lost:
 | Further back | -0.2% [-0.5, 0.0] | +0.1% [-0.1, +0.3] |
 
 Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
+
+### Do the runs themselves show it?
+
+On the map, five metres back matter for a man ahead of the ball and hardly for a man behind it. That is about where men stand. So we asked the runs, without the map: when men ahead of the ball run back in the first three seconds, is there less danger from then until ten seconds after the loss? 1,316 losses of all 20 matches. Held fixed: the match, the number of men ahead of the ball, the ball at the loss and three seconds later, its speed, and the chance at that moment. The rule was written down before the one run: clear, and below zero in at least 16 of 20 matches.
+
+| Change in danger | Mean [95% range] | Matches below zero | p |
+|---|---|---|---|
+| Five metres back by a man ahead of the ball | +1.0% [-0.4, +2.4] | 8 of 20 | 0.169 |
+| Five metres back by a man behind the ball | -0.4% [-0.8, +0.1] | 13 of 20 | 0.088 |
+| One more man level with the ball | +1.6% [-2.2, +5.4] | 8 of 20 | 0.396 |
+
+- **Not confirmed.** The runs do not show that getting level lowers the danger.
+- One reason could be that men run back hardest when the danger is already growing. This check cannot separate the two.
+- So "get level" is what the map says about positions. It is not a proven effect of running.
 
 ### Would a simple rule name the same man?
 

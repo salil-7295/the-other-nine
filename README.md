@@ -6,7 +6,7 @@
 
 ![A real review: the same player, two similar chances to run home](docs/figures/review.png)
 
-*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he got from 15 m to 6 m from home in three seconds, once from 14 m to 13 m.*
+*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he came and got level with the ball, once he stayed.*
 
 ## Try it
 
@@ -22,7 +22,7 @@ othernine review 1996436 --open    # a real one, fetches 90 MB once
 Reproduce the results:
 
 ```bash
-othernine check    # every published number (fetches 900 MB once, then about two minutes)
+othernine check    # the test on ten unseen matches (fetches 900 MB once, then two minutes)
 othernine fit      # learns the map again from its ten matches
 ```
 
@@ -32,9 +32,10 @@ After a loss, reviews look at the presser. The others hear "track back!". A coac
 
 ## What you get
 
-- **Who was needed.** For every loss, the player whose run home was worth most, and how far he came in three seconds.
-- **Two clips to show.** A similar run was on offer, one man went, one did not. The same man twice, if the match has such a pair.
-- **Every loss on one chart,** with a replay. Move a player and see what another position would have been worth.
+- **Who got level.** How many men were caught ahead of the ball, and how many were level with it three seconds later.
+- **Who was needed** in every loss, why, and what he did. Close calls are marked.
+- **Two clips to show.** A similar run was on offer: one man went, one did not. The same man twice, if the match has such a pair.
+- **Every loss on one chart,** with a replay. Move a player and see what changes.
 - **The clip list for your video tool,** as a Sportscode-style timeline or a spreadsheet.
 
 Set pieces and kick-offs are left out. Players the camera did not see are marked.
@@ -54,23 +55,24 @@ The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **One man's price is about the right size.** With the ball, the attackers and the other nine held fixed, each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4). *Checked afterwards.*
-3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Worth does not add to that: among men equally far out, the one who matters most came 4.4 m, the rest 4.5 m.
-4. **Level with the ball is what counts.** For a man caught ahead of the ball, the way home is the way back level with it. Five metres back go with about 1.6% less danger there, and next to nothing once he is behind the ball. Yet only one in four is level three seconds later. *Checked afterwards.*
+2. **One man's price is about the right size.** Each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4), with the ball and everybody else held fixed. *Checked afterwards.*
+3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Among men equally far out, the one who matters most came 4.4 m, the rest 4.5 m.
+4. **On the map, level with the ball is what counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. Only one in four is level three seconds later. *Checked afterwards.*
 
 1 and the first half of 3 were the planned test. The rest was looked at afterwards, on the same matches.
 
 ## What did not work
 
-- As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. Most of a man's price *is* whether he is behind the ball. What the map adds is who and where.
+- As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. What it adds is who and where.
+- A simple rule is close, not the same. The best one we tried names the map's man in 40% of losses. That is a different choice, not proof of a better one.
 - Speed has a slight link with worth, the wrong way round, so that prediction failed.
-- We could not show that a man's extra effort lowers the danger that follows.
+- The runs themselves do not confirm finding 4. Without the map, in 20 matches, men getting back level did not go with less danger. Nor did a man's extra effort.
 
 All numbers, including the failed ones: [docs/results.md](docs/results.md).
 
 ## What it cannot tell you
 
-It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. About a third of the positions are estimates. One league, 20 matches: treat a number as a reason to look at the clip.
+It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. About a third of the positions are estimates. One league, 20 matches: a number is a reason to look at the clip.
 
 ## Use it in your own code
 
@@ -94,7 +96,7 @@ write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]
 
 ## Close to this work
 
-Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). We price the run of every man who does not press. Links: [docs/method.md](docs/method.md).
+Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). Links: [docs/method.md](docs/method.md).
 
 ## Data and licence
 

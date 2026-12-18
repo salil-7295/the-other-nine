@@ -1,4 +1,4 @@
-"""Write docs/results.md from docs/results.json, so that no number is typed by hand."""
+"""Write docs/results.md from docs/results.json and docs/level.json, so that no number is typed by hand."""
 
 import json
 import re
@@ -22,7 +22,7 @@ PLAN = {
 VERDICT = {True: "**confirmed**", False: "**not confirmed**", None: "reported only"}
 TEXT = """# Results
 
-Every number here comes from `othernine check -o docs/results.json`. The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
+Every number here comes from `othernine check -o docs/results.json`, except the section on the runs themselves, which uses all 20 matches (`make level`). The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
 
 What the ten test matches were used for before: an earlier version of this project, which measured team shape, ran on all 20 matches. The map was not learned on the test matches, and they played no part in its form or in the rules. The planned test was run once, on 18 December 2026, with a script whose fingerprint was committed together with the plan. The same test was then rebuilt inside the package (`othernine check`) and gives the same numbers.
 
@@ -77,6 +77,18 @@ By where the man is when the ball is lost:
 
 Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
 
+### Do the runs themselves show it?
+
+On the map, five metres back matter for a man ahead of the ball and hardly for a man behind it. That is about where men stand. So we asked the runs, without the map: when men ahead of the ball run back in the first three seconds, is there less danger from then until ten seconds after the loss? {level_losses:,} losses of all 20 matches. Held fixed: the match, the number of men ahead of the ball, the ball at the loss and three seconds later, its speed, and the chance at that moment. The rule was written down before the one run: clear, and below zero in at least 16 of 20 matches.
+
+| Change in danger | Mean [95% range] | Matches below zero | p |
+|---|---|---|---|
+{level_rows}
+
+- **Not confirmed.** The runs do not show that getting level lowers the danger.
+- One reason could be that men run back hardest when the danger is already growing. This check cannot separate the two.
+- So "get level" is what the map says about positions. It is not a proven effect of running.
+
 ### Would a simple rule name the same man?
 
 The map ties with a count of the men behind the ball as a danger meter. A count says how many men are missing, not who. So we asked whether a rule without a map would pick the same man, in {rule_losses} losses with {rule_men:.0f} men to choose from on average:
@@ -118,7 +130,7 @@ def row(name: str, v: dict, verdict: bool = False, d: int = 2) -> str:
 def main():
     r = json.loads((DOCS / "results.json").read_text(encoding="utf-8"))
     one, later, far, review = r["one_man"], r["later"], r["same_distance"], r["review"]
-    rules = r["simple_rules"]
+    rules, runs = r["simple_rules"], json.loads((DOCS / "level.json").read_text(encoding="utf-8"))
     size, (first, second) = one["% more danger for each 1% of price"], r["five_metres_back"].values()
     worth = lambda v: f"{v['worth']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}]"
     plain = lambda name: name.split(" ", 1)[1][0].upper() + name.split(" ", 1)[1][1:]
@@ -135,6 +147,10 @@ def main():
                         if isinstance(v, dict) and "mean" in v),
         metres="\n".join(f"| {k[0].upper() + k[1:]} | {worth(first[k])} | {worth(second[k])} |"
                          for k in first if k != "curve"),
+        level_losses=runs["losses"],
+        level_rows="\n".join(f"| {k} | {v['mean']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}] | "
+                             f"{v['matches'] - v['positive']} of {v['matches']} | {v['p']:.3f} |"
+                             for k, v in runs["looks"].items()),
         rule_losses=rules["losses"], rule_men=rules["men"], by_chance=rules["by_chance"],
         close=rules["close_calls"],
         rules="\n".join(f"| {k} | {v['all']:.0%} | {v['clear']:.0%} |"

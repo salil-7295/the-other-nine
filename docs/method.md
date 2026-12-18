@@ -31,6 +31,12 @@ For every outfield player, one ridge regression of his position on the ball posi
 
 By construction, men high up the pitch have the most to give. So "it is usually a midfielder or a forward" is a description, not a discovery. And the largest of eight or so numbers is a little too large on average: read the order, and the range, more than the last decimal. Nearly half of all runs home are worth nothing or less.
 
+## Why not a simple rule?
+
+Because a rule and the map choose different men. The best rule we tried, "the man farthest from home among those ahead of the ball", names the map's man in 40% of losses ([results](results.md)). An example, not evidence: Auckland FC v Central Coast Mariners, 28:29 (`othernine review 2007721`, then add `#1.15` to the address). N. Moreno is the farthest from home (24 m) and the farthest ahead of the ball (9 m). But he is in the middle, and the ball is on the other wing. L. Rogerson is nearly as far away (21 m from home, 9 m ahead) on the side of the ball. The map prices their runs at 3.4% and 9.8%.
+
+This shows what the map adds. It does not show that its man is the better choice, and in 55% of losses the next man is less than one point behind. The page then says "close call".
+
 ## Which losses
 
 A player loses the ball at his feet, or his pass is cut out, with the ball staying in play. The opponent must really have it (a possession of a second, or a pass), for at least three seconds and without a shot in that time. Losses within 15 seconds of a kick-off, corner, free kick or penalty are left out, because nobody is where open play puts him. This last rule was added after the test, for the review only.
