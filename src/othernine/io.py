@@ -1,47 +1,70 @@
-"""Load one SkillCorner Open Data match into numpy arrays.
+"""Load one SkillCorner Open Data match into plain numpy arrays.
 
-The tracking file is JSON lines at 10 frames a second. Parsing it takes a few seconds, so the
-arrays are cached as a compressed .npz next to the outputs. The cache is a pure function of the
-source file: delete it to rebuild.
+Files are looked up in a local copy of https://github.com/SkillCorner/opendata, or fetched for the
+one match you ask for (about 90 MB), at the revision this project was tested on.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+import sys
+import urllib.request
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 FPS = 10
-DEFAULT_DATA_DIR = Path(os.environ.get("OTHERNINE_DATA", "data/opendata/data"))
-DEFAULT_CACHE_DIR = Path(os.environ.get("OTHERNINE_CACHE", "outputs/cache"))
+HOME = Path(os.environ.get("OTHERNINE_HOME", Path.home() / ".cache" / "othernine"))
+REVISION = "4340d274572876239c154c90bc507a9b3250a656"
+RAW = "https://raw.githubusercontent.com/SkillCorner/opendata/{rev}/data/matches/{id}/{name}"
+LIST = "https://raw.githubusercontent.com/SkillCorner/opendata/{rev}/data/matches.json"
+LFS = "https://media.githubusercontent.com/media/SkillCorner/opendata/{rev}/data/matches/{id}/{name}"
+FILES = ("{id}_match.json", "{id}_dynamic_events.csv", "{id}_phases_of_play.csv",
+         "{id}_tracking_extrapolated.jsonl")
+
+# The ten matches the value map was fitted on, and the ten it was tested on (docs/analysis-plan.md).
+FIT_MATCHES = (1886347, 1899585, 1925299, 1953632, 1996435, 2006229, 2011166, 2013725, 2015213,
+               2017461)
+TEST_MATCHES = (1874553, 1927964, 1959846, 1986691, 1996436, 2006363, 2007448, 2007721, 2010085,
+                2016236)
+
+
+def data_dir() -> Path:
+    """$OTHERNINE_DATA, else ./data/opendata/data if it is there, else the download cache."""
+    if os.environ.get("OTHERNINE_DATA"):
+        return Path(os.environ["OTHERNINE_DATA"])
+    local = Path("data/opendata/data")
+    return local if (local / "matches").is_dir() else HOME / "data"
 
 
 @dataclass
 class Match:
     """Tracking, events and metadata of one match.
 
-    pos[f, p] is the (x, y) of player p at frame index f in metres, centre of the pitch at
-    (0, 0), NaN when the player is not on the pitch. frame[f] is the SkillCorner frame number,
-    so frame index f and SkillCorner frame frame[f] are the same thing when frame[0] == 0.
+    pos[f, p] is the (x, y) of player p at frame f in metres, centre of the pitch at (0, 0), NaN
+    when he is not on the pitch. seen[f, p] is False when the position is an estimate because the
+    broadcast camera did not show him. Ten frames a second; frame f of the arrays is SkillCorner
+    frame f.
     """
 
     match_id: int
     meta: dict
     frame: np.ndarray          # (F,) int
-    period: np.ndarray         # (F,) int, 0 when not in a period
+    period: np.ndarray         # (F,) int, 0 outside a period
     ball: np.ndarray           # (F, 2)
     pos: np.ndarray            # (F, P, 2)
     player_ids: np.ndarray     # (P,) int
     player_team: np.ndarray    # (P,) int team id
-    player_role: np.ndarray    # (P,) str acronym, e.g. GK, LCB, CF
+    player_role: np.ndarray    # (P,) str position, e.g. GK, LCB, CF
     player_name: np.ndarray    # (P,) str
     possession: np.ndarray     # (F,) str: "home", "away" or ""
     events: pd.DataFrame
     phases: pd.DataFrame
+    seen: np.ndarray | None = None                       # (F, P) bool
+    player_number: np.ndarray = field(default_factory=lambda: np.zeros(0, int))
 
     @property
     def home_id(self) -> int:
@@ -50,6 +73,13 @@ class Match:
     @property
     def away_id(self) -> int:
         return int(self.meta["away_team"]["id"])
+
+    @property
+    def teams(self) -> tuple[int, int]:
+        return self.home_id, self.away_id
+
+    def opponent(self, team_id: int) -> int:
+        return self.away_id if int(team_id) == self.home_id else self.home_id
 
     def team_name(self, team_id: int) -> str:
         for side in ("home_team", "away_team"):
@@ -63,69 +93,119 @@ class Match:
         home_sign = 1 if home_side == "left_to_right" else -1
         return home_sign if int(team_id) == self.home_id else -home_sign
 
-    def team_players(self, team_id: int, outfield: bool = True) -> np.ndarray:
-        mask = self.player_team == int(team_id)
-        if outfield:
-            mask &= self.player_role != "GK"
-        return np.flatnonzero(mask)
+    def outfield(self, team_id: int) -> np.ndarray:
+        """Indices of the team's outfield players (substitutes included)."""
+        return np.flatnonzero((self.player_team == int(team_id)) & (self.player_role != "GK"))
+
+    def facing(self, team_id: int, xy: np.ndarray) -> np.ndarray:
+        """xy (frames first) turned so that the team attacks towards +x in both periods."""
+        sign = np.ones(len(self.period))
+        for period in (1, 2):
+            sign[self.period == period] = self.attack_sign(team_id, period)
+        return np.asarray(xy, float) * sign.reshape((len(sign),) + (1,) * (np.ndim(xy) - 1))
 
 
-def list_matches(data_dir: Path = DEFAULT_DATA_DIR) -> list[int]:
-    return sorted(int(p.name) for p in (Path(data_dir) / "matches").iterdir() if p.name.isdigit())
+def list_matches(folder: Path | None = None) -> list[int]:
+    root = Path(folder or data_dir()) / "matches"
+    return sorted(int(p.name) for p in root.iterdir() if p.name.isdigit()) if root.is_dir() else []
 
 
-def _parse_tracking(path: Path, player_index: dict[int, int]):
-    frames, periods, balls, possessions, rows = [], [], [], [], []
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
+def match_list(folder: Path | None = None) -> list[dict]:
+    """The open matches: id, date, home and away."""
+    target = Path(folder or data_dir()) / "matches.json"
+    if not target.exists():
+        _download(LIST.format(rev=REVISION), target)
+    rows = json.loads(target.read_text(encoding="utf-8"))
+    return sorted(({"id": int(r["id"]), "date": r["date_time"][:10],
+                    "home": r["home_team"]["short_name"], "away": r["away_team"]["short_name"]}
+                   for r in rows), key=lambda r: (r["date"], r["id"]))
+
+
+def _download(url: str, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    request = urllib.request.Request(url, headers={"User-Agent": "othernine"})
+    with urllib.request.urlopen(request, timeout=60) as response, open(part, "wb") as out:
+        total, done = int(response.headers.get("Content-Length") or 0), 0
+        while chunk := response.read(1 << 20):
+            out.write(chunk)
+            done += len(chunk)
+            if total > 5e6 and sys.stderr.isatty():
+                print(f"\r  {target.name}: {done / 1e6:.0f} of {total / 1e6:.0f} MB",
+                      end="", file=sys.stderr)
+    if total > 5e6 and sys.stderr.isatty():
+        print(file=sys.stderr)
+    part.replace(target)
+
+
+def fetch_match(match_id: int, folder: Path | None = None) -> Path:
+    """Folder with the four files of one match; whatever is missing is downloaded once."""
+    root = Path(folder or data_dir()) / "matches" / str(int(match_id))
+    for name in (f.format(id=int(match_id)) for f in FILES):
+        target = root / name
+        # a git-lfs pointer (a clone without git-lfs) is a tiny text file, not the tracking data
+        pointer = target.exists() and name.endswith(".jsonl") and target.stat().st_size < 1000
+        if target.exists() and not pointer:
+            continue
+        url = (LFS if name.endswith(".jsonl") else RAW).format(rev=REVISION, id=int(match_id),
+                                                               name=name)
+        print(f"fetching {name} from SkillCorner Open Data", file=sys.stderr)
+        _download(url, target)
+    return root
+
+
+def _parse_tracking(path: Path, index: dict[int, int]) -> dict[str, np.ndarray]:
+    frames, periods, balls, groups, rows = [], [], [], [], []
+    with open(path, encoding="utf-8") as lines:
+        for line in lines:
             r = json.loads(line)
+            ball = r["ball_data"]
             frames.append(r["frame"])
             periods.append(r["period"] or 0)
-            b = r["ball_data"]
-            balls.append((b["x"] if b["x"] is not None else np.nan,
-                          b["y"] if b["y"] is not None else np.nan))
-            possessions.append(r["possession"]["group"] or "")
-            rows.append([(player_index[p["player_id"]], p["x"], p["y"])
-                         for p in r["player_data"] if p["player_id"] in player_index])
-    n_frames, n_players = len(frames), len(player_index)
-    pos = np.full((n_frames, n_players, 2), np.nan, dtype=np.float32)
+            balls.append([np.nan if ball[k] is None else ball[k] for k in ("x", "y")])
+            groups.append({"home team": "home", "away team": "away"}.get(
+                r["possession"]["group"] or "", r["possession"]["group"] or ""))
+            rows.append([(index[p["player_id"]], p["x"], p["y"], bool(p["is_detected"]))
+                         for p in r["player_data"] if p["player_id"] in index])
+    pos = np.full((len(frames), len(index), 2), np.nan, dtype=np.float32)
+    seen = np.zeros((len(frames), len(index)), dtype=bool)
     for f, row in enumerate(rows):
-        for p, x, y in row:
-            pos[f, p] = (x, y)
-    return (np.asarray(frames), np.asarray(periods), np.asarray(balls, dtype=np.float32), pos,
-            np.asarray([{"home team": "home", "away team": "away"}.get(g, g) for g in possessions]))
+        for p, x, y, detected in row:
+            pos[f, p], seen[f, p] = (x, y), detected
+    return {"frame": np.asarray(frames), "period": np.asarray(periods),
+            "ball": np.asarray(balls, dtype=np.float32), "pos": pos, "seen": seen,
+            "possession": np.asarray(groups)}
 
 
-def load_match(match_id: int, data_dir: Path = DEFAULT_DATA_DIR,
-               cache_dir: Path | None = DEFAULT_CACHE_DIR) -> Match:
-    folder = Path(data_dir) / "matches" / str(match_id)
-    meta = json.load(open(folder / f"{match_id}_match.json", encoding="utf-8"))
+def load_match(match_id: int, folder: Path | None = None, cache: bool = True) -> Match:
+    """One match, from local files or downloaded. Parsed tracking is cached next to the package's
+    downloads; the cache only depends on the source file, so it is safe to delete."""
+    match_id = int(match_id)
+    source = fetch_match(match_id, folder)
+    meta = json.loads((source / f"{match_id}_match.json").read_text(encoding="utf-8"))
     players = meta["players"]
-    player_ids = np.array([p["id"] for p in players])
-    index = {int(pid): i for i, pid in enumerate(player_ids)}
+    ids = np.array([p["id"] for p in players])
 
-    cache = Path(cache_dir) / f"{match_id}.npz" if cache_dir else None
-    if cache and cache.exists():
-        z = np.load(cache)
-        frame, period, ball, pos, possession = (z["frame"], z["period"], z["ball"], z["pos"],
-                                                z["possession"])
+    tracking_file = source / f"{match_id}_tracking_extrapolated.jsonl"
+    stored = HOME / "arrays" / f"{match_id}-{tracking_file.stat().st_size}.npz"
+    if cache and stored.exists():
+        with np.load(stored) as z:
+            arrays = {k: z[k] for k in z.files}
     else:
-        frame, period, ball, pos, possession = _parse_tracking(
-            folder / f"{match_id}_tracking_extrapolated.jsonl", index)
+        arrays = _parse_tracking(tracking_file, {int(p): i for i, p in enumerate(ids)})
         if cache:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(cache, frame=frame, period=period, ball=ball, pos=pos,
-                                possession=possession)
-    if not np.array_equal(frame, np.arange(len(frame))):
+            stored.parent.mkdir(parents=True, exist_ok=True)
+            part = stored.with_name(f"{stored.stem}.{os.getpid()}.part.npz")
+            np.savez_compressed(part, **arrays)
+            part.replace(stored)
+    if not np.array_equal(arrays["frame"], np.arange(len(arrays["frame"]))):
         raise ValueError(f"match {match_id}: tracking frames are not 0..N-1")
 
-    events = pd.read_csv(folder / f"{match_id}_dynamic_events.csv", low_memory=False)
-    phases = pd.read_csv(folder / f"{match_id}_phases_of_play.csv")
     return Match(
-        match_id=int(match_id), meta=meta, frame=frame, period=period, ball=ball, pos=pos,
-        player_ids=player_ids,
+        match_id=match_id, meta=meta, player_ids=ids,
         player_team=np.array([p["team_id"] for p in players]),
         player_role=np.array([p["player_role"]["acronym"] for p in players]),
         player_name=np.array([p["short_name"] for p in players]),
-        possession=possession, events=events, phases=phases,
-    )
+        player_number=np.array([p.get("number") or 0 for p in players]),
+        events=pd.read_csv(source / f"{match_id}_dynamic_events.csv", low_memory=False),
+        phases=pd.read_csv(source / f"{match_id}_phases_of_play.csv"), **arrays)

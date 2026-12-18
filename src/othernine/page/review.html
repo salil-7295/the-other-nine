@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header>
+  <p class="eyebrow">The other nine <span id="match"></span></p>
+  <h1>Worth the run?</h1>
+  <p class="lead">You lose the ball. One or two players go and press it. Of the others, whose run home matters most, and did he make it?</p>
+  <div class="teams" id="teams" role="tablist" aria-label="Team that lost the ball"></div>
+</header>
+<main>
+  <section class="answer" id="answer" aria-live="polite"></section>
+  <section class="pair" id="pair" hidden>
+    <h2>Two to show side by side</h2>
+    <p class="sub">A similar run home was on offer. One man went, the other did not. Both pictures are three seconds after the loss.</p>
+    <div class="two" id="two"></div>
+  </section>
+  <section>
+    <div class="head">
+      <h2>Every loss, the most important first</h2>
+      <div class="tools">
+        <label>Order by <select id="order">
+          <option value="left">run left undone</option>
+          <option value="danger">danger that followed</option>
+          <option value="time">match clock</option></select></label>
+        <button id="csv" type="button">Download clip list</button>
+      </div>
+    </div>
+    <div class="desk">
+      <ol class="list" id="list"></ol>
+      <div class="stage">
+        <div class="caption" id="caption"></div>
+        <div class="pitch" id="pitch"><canvas id="heat" width="112" height="74" hidden></canvas><svg id="field" viewBox="-56 -37 112 74" tabindex="0" role="img" aria-label="Replay of the loss"></svg></div>
+        <div class="bar">
+          <button id="play" type="button" class="solid">Play</button>
+          <input id="time" type="range" min="-2" max="10" step="0.1" aria-label="Seconds since the loss">
+          <output id="clock"></output>
+        </div>
+        <div class="bar switches">
+          <button id="try" type="button" aria-pressed="false">Try it: move a player</button>
+          <button id="heatmap" type="button" aria-pressed="false">Show where a man is worth most</button>
+          <span class="legend"><i class="dot us"></i>the others <i class="dot went"></i>went to the ball <i class="dot guess"></i>off camera, estimated <i class="dot them"></i>opponent</span>
+        </div>
+        <p class="live" id="live" aria-live="polite"></p>
+      </div>
+      <aside class="nine" id="nine"></aside>
+    </div>
+  </section>
+  <section class="read">
+    <div>
+      <h2>How to read it</h2>
+      <p><b>Home</b> is where a player usually stands when his team defends in order and the ball is in that spot. It is learned from his own team in this match.</p>
+      <p><b>Worth</b> is how much less danger went with a man being there, in ten other matches. Danger is the best scoring chance the opponent reached in the next eight seconds. A run of 4% is a big one: one man rarely changes more.</p>
+      <p><b>The run that matters most</b> is judged at the moment the ball is lost, with only what the player could know then: a firm run home for three seconds, with the ball where it was lost.</p>
+      <p>Players who went to press the ball are not judged.</p>
+    </div>
+    <div>
+      <h2>What it cannot tell you</h2>
+      <p><b>It does not know your plan.</b> If your striker stays up for the counter, that is a choice. The number shows what the choice costs.</p>
+      <p><b>It does not prove the run would have stopped the attack.</b> It shows which layouts went with less danger. Players also run harder when they see danger.</p>
+      <p><b>About a third of the positions are estimates,</b> because the TV camera did not show the player. They have a dashed edge. Check those on video.</p>
+      <p><b>One league, ten matches.</b> The thin line behind each bar is the range the number could lie in.</p>
+    </div>
+  </section>
+</main>
+<footer id="foot"></footer>
+<script id="data" type="application/json">{{data}}</script>
+<script>{{engine}}</script>
+<script>{{script}}</script>
+</body>
+</html>
