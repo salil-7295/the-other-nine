@@ -25,7 +25,7 @@ After a loss, reviews look at the presser. The others hear "track back!". A coac
 ## What you get
 
 - **Who was needed.** For every loss, the player whose run home was worth most, and how far he came in three seconds.
-- **Two clips to show.** A similar run was on offer, one man went, one did not. In about one match in three it is the same man.
+- **Two clips to show.** A similar run was on offer, one man went, one did not. The same man twice, if the match has such a pair.
 - **Every loss on one chart,** with a replay. Move a player and see what another position would have been worth.
 - **The clip list for your video tool,** as a Sportscode-style timeline or a spreadsheet.
 
