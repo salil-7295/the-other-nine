@@ -1,6 +1,10 @@
 """From match files to published numbers, on invented matches: nothing here needs a download."""
 
+import http.client
+import io as streams
 import json
+import runpy
+import sys
 
 import numpy as np
 import pandas as pd
@@ -61,6 +65,49 @@ def test_a_baseline_keeps_what_it_learned():
     frozen = json.loads(json.dumps(fit_baseline(behind, rows)))
     reading = baseline_reading(behind, frozen)
     assert reading.shape == (len(rows),) and np.isfinite(reading).all() and reading.std() > 0
+
+
+# -- downloads, without the internet ----------------------------------------------------------
+class Answer(streams.BytesIO):
+    """What a server sends: it promises `size` bytes and may break off."""
+
+    def __init__(self, body, size=None, breaks=None):
+        super().__init__(body)
+        self.headers, self.breaks = {"Content-Length": len(body) if size is None else size}, breaks
+
+    def read(self, n=-1):
+        got = super().read(n)
+        if not got and self.breaks:
+            raise self.breaks
+        return got
+
+
+def test_the_list_of_matches_is_fetched_once(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OTHERNINE_HOME", str(tmp_path))
+    monkeypatch.delenv("OTHERNINE_DATA", raising=False)
+    team = lambda name: {"short_name": name}
+    body = json.dumps([{"id": i, "date_time": "2024-11-30T04:00:00Z", "home_team": team("Home"),
+                        "away_team": team("Away")} for i in (1996436, 1996435)]).encode()
+    asked = []
+    monkeypatch.setattr(io.urllib.request, "urlopen",
+                        lambda request, timeout: asked.append(request.full_url) or Answer(body))
+    monkeypatch.setattr(sys, "argv", ["othernine", "matches"])
+    for _ in range(2):
+        runpy.run_module("othernine", run_name="__main__")              # python -m othernine matches
+    said = capsys.readouterr().out.splitlines()
+    assert said[0] == "1996435  2024-11-30  Home v Away  (the map was learned on it)"
+    assert said[1].endswith("(the map was tested on it)") and said[2:] == said[:2]
+    assert len(asked) == 1 and io.REVISION in asked[0]
+
+
+@pytest.mark.parametrize("answer", [
+    Answer(b"half", size=8), Answer(b"half", size=8, breaks=ConnectionResetError("reset by peer")),
+    Answer(b"half", size=8, breaks=http.client.IncompleteRead(b"half", 4))])
+def test_half_a_download_leaves_nothing_behind(monkeypatch, tmp_path, answer):
+    monkeypatch.setattr(io.urllib.request, "urlopen", lambda request, timeout: answer)
+    with pytest.raises(DataError):
+        io.fetch_match(5, tmp_path)
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
 
 
 # -- SkillCorner's files ----------------------------------------------------------------------

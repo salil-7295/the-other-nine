@@ -6,6 +6,7 @@ one match you ask for (about 90 MB), at the revision this project was tested on.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import sys
@@ -150,7 +151,8 @@ def _download(url: str, target: Path) -> None:
     except urllib.error.HTTPError as error:
         raise DataError(f"SkillCorner Open Data has no {target.name} ({error.code}). "
                         "`othernine matches` lists the matches there are.") from error
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError) as error:
+        part.unlink(missing_ok=True)
         raise DataError(f"Could not fetch {target.name}: {getattr(error, 'reason', error)}. Is there "
                         "internet? Matches fetched before, and `othernine demo`, work without."
                         ) from error
