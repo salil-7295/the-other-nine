@@ -213,9 +213,13 @@ main > section + section {
   fill: #15202b;
   font-size: 12.5px;
 }
+.plot .key span {
+  white-space: nowrap;
+}
 .plot .key {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   justify-content: flex-end;
   font-size: 12.5px;
   color: var(--soft);

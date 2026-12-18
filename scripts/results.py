@@ -22,7 +22,7 @@ PLAN = {
 VERDICT = {True: "**confirmed**", False: "**not confirmed**", None: "reported only"}
 TEXT = """# Results
 
-Every number here comes from `othernine check -o docs/results.json`, except the section on the runs themselves, which uses all 20 matches (`make level`). The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
+The numbers in the tables come from `othernine check -o docs/results.json`, except the section on the runs themselves, which uses all 20 matches (`make level`). The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
 
 What the ten test matches were used for before: an earlier version of this project, which measured team shape, ran on all 20 matches. The map was not learned on the test matches, and they played no part in its form or in the rules. The planned test was run once, on 18 December 2026, with a script whose fingerprint was committed together with the plan. The same test was then rebuilt inside the package (`othernine check`) and gives the same numbers.
 
@@ -75,19 +75,22 @@ By where the man is when the ball is lost:
 |---|---|---|
 {metres}
 
-Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
+Plus means less danger. Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
 
 ### Do the runs themselves show it?
 
-On the map, five metres back matter for a man ahead of the ball and hardly for a man behind it. That is about where men stand. So we asked the runs, without the map: when men ahead of the ball run back in the first three seconds, is there less danger from then until ten seconds after the loss? {level_losses:,} losses of all 20 matches. Held fixed: the match, the number of men ahead of the ball, the ball at the loss and three seconds later, its speed, and the chance at that moment. The rule was written down before the one run: clear, and below zero in at least 16 of 20 matches.
+On the map, five metres back matter for a man ahead of the ball and hardly for a man behind it. That is about where men stand. So we asked the runs, without the map: when men ahead of the ball run back in the first three seconds, is there less danger from then until ten seconds after the loss? {level_losses:,} losses of all 20 matches. Held fixed: the match, the number of men ahead of the ball, the ball at the loss and three seconds later, its speed, and the chance at the start of the possession running then. The rule was written down before the one run (clear, and below zero in at least 16 of 20 matches), but the repository cannot show that: rule and result were committed together.
+
+Here plus means more danger.
 
 | Change in danger | Mean [95% range] | Matches below zero | p |
 |---|---|---|---|
 {level_rows}
 
-- **Not confirmed.** The runs do not show that getting back in line lowers the danger.
+- **Not confirmed.** The runs do not show that getting back in line lowers the danger. The range even leaves out the 1.6% less that the map gives. The two are not measured the same way: here the attackers are not held fixed.
 - One reason could be that men run back hardest when the danger is already growing. This check cannot separate the two.
-- So finding 4 is what the map says about positions. It is not a proven effect of running.
+- So "level with the ball counts" is what the map says about positions. It is not a proven effect of running.
+- The last row was added after the run. Men caught ahead of the ball go with more danger. So the danger goes with where men stood when the ball was lost. With how they ran in the next three seconds we see no clear link.
 
 ### Would a simple rule name the same man?
 
@@ -98,6 +101,8 @@ The map ties with a count of the men behind the ball as a danger meter. A count 
 {rules}
 | By chance | {by_chance:.0%} | |
 
+All rules choose among the men the map can price. When none of them is ahead of the ball, the last rule takes the man farthest from home.
+
 - **This shows a different choice, not a better one.** We have no proof that the map's man is the right one.
 - **The choice is often close.** In {close:.0%} of losses the next man is less than one point behind. The review page then names him too.
 
@@ -107,15 +112,16 @@ In {reviewed} open-play losses of these ten matches, balls lost at the feet and 
 
 - The run worth most belonged to a midfielder or a forward in {upfield:.0%} of losses.
 - He was {home_then} m from home when the ball was lost and {home_after} m three seconds later. He came 5 m or more closer in {came:.0%}, and less than 1 m in {stayed:.0%}.
-- He did not come back harder than others equally far out. Among men 12 m or more from home he came {closer:.1f} m closer in three seconds, the others {others:.1f} m (difference per match {gap:+.1f} m, range {gap_low:+.1f} to {gap_high:+.1f}).
+- He did not come back harder than others who were far out too. Among men 12 m or more from home he came {closer:.1f} m closer in three seconds, the others {others:.1f} m (difference per match {gap:+.1f} m, range {gap_low:+.1f} to {gap_high:+.1f}).
 - {ahead:.1f} men per loss were ahead of the ball and did not press. {level:.0%} of them were level with the spot of the loss three seconds later.
 
 ## Read with care
 
 - Positions went with less danger. That is not proof that a run lowers it: players run harder when they see danger.
 - Part of "far from home, so he runs harder" is speed he already had when the ball was lost.
+- Part of "far from home, so he comes closer" is built in: a man far away has more room to come closer. Speed does not have that problem, and it follows distance too, less strongly.
 - Home is an area. Even in good order a player is about 9 m away from it.
-- About a third of the positions are estimates, because the broadcast camera did not show the player.
+- More than a third of the positions are estimates, because the broadcast camera did not show the player.
 - Twenty matches, one league, one season.
 """
 

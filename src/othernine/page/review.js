@@ -421,7 +421,7 @@
       B = 34;
     const X0 = -10,
       X1 = 16,
-      top = Math.max(6, ...M.map(m => keyOf(m).offered)) * 1.05,
+      top = Math.max(6, ...M.map(m => keyOf(m).offered)) * 1.18,
       clamp = (v, a, b) => Math.min(Math.max(v, a), b);
     const x = v => L + ((clamp(v, X0, X1) - X0) / (X1 - X0)) * (W - L - R),
       y = v => H - B - (clamp(v, 0, top) / top) * (H - T - B),
@@ -438,7 +438,7 @@
     );
     out.push(
       `<path d="M${L} ${H - B}H${W - R}" stroke="#cdd5db"/><path d="M${x(0)} ${T - 10}V${H - B}" stroke="#cdd5db"/>`,
-      `<text x="${L + 6}" y="${T + 3}" class="strong">worth a lot, and he did not come</text><text x="${W - R}" y="${T + 3}" text-anchor="end" class="strong">${small ? "he came" : "worth a lot, and he came"}</text>`,
+      `<text x="${L + 6}" y="${T + 3}" class="strong">${small ? "he did not come" : "worth a lot, and he did not come"}</text><text x="${W - R}" y="${T + 3}" text-anchor="end" class="strong">${small ? "he came" : "worth a lot, and he came"}</text>`,
       `<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle">metres closer to home after three seconds</text><text x="2" y="${T - 13}">${small ? "worth" : "run worth"}</text>`,
     );
     M.map((m, i) => i)

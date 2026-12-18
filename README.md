@@ -41,8 +41,8 @@ Set pieces and kick-offs are left out. Players the camera did not see are marked
 
 ## How it works
 
-1. **Home.** For each player we learn where he stands when his team defends in order, for every position of the ball. One small regression per player, from this match only.
-2. **Worth.** A map, learned from real possessions, gives each defender a number for where he stands: how much danger goes with a man there. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. The ball, its speed, the chance at that moment and all ten attackers are held fixed. A run is worth the difference between its end and its start.
+1. **Home.** For each player we learn where he stands when his team defends in order, for every position of the ball. One small regression per player, from this match.
+2. **Worth.** A map, learned from real possessions, says how much danger goes with a defender in each place. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. The ball, the chance at that moment and all ten attackers are held fixed. A run is worth the difference between its end and its start.
 3. **The run on offer.** When the ball is lost, we price a firm run home for three seconds (5 m/s), with only what the player could know then.
 
 Details and dropped ideas: [docs/method.md](docs/method.md).
@@ -54,24 +54,24 @@ The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **One man's price is about the right size.** Each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4), with the ball and everybody else held fixed. *Checked afterwards.*
-3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Among men equally far out, the one who matters most came 4.4 m, the rest 4.5 m.
+2. **One man's price is about the right size.** Each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4), with the ball and everybody else held fixed. Most of that is whether he is behind the ball. *Checked afterwards.*
+3. **Distance sets the run, worth hardly does.** Players run harder when they are far from home (10 of 10). Among men 12 m or more away, the one who matters most came 4.4 m closer, the rest 4.5 m.
 4. **On the map, level with the ball is what counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. Only one in four is back to where it was lost three seconds later. *Checked afterwards.*
 
 Planned: 1 and the first half of 3. The rest came afterwards, on the same matches.
 
 ## What did not work
 
-- As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. What it adds is who and where.
-- A simple rule is close, not the same. The best one we tried names the map's man in 40% of losses. A different choice, not proof of a better one.
-- Speed has a slight link with worth, the wrong way round, so that prediction failed.
-- The runs themselves do not confirm finding 4: without the map, in 20 matches, men getting back in line did not go with less danger. Nor did a man's extra effort.
+- As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. It adds who and where.
+- A simple rule usually names another man: the best one we tried agrees with the map in 40% of losses. We cannot prove that the map's man is the better choice.
+- Speed has a slight link with worth, the wrong way round. That prediction failed.
+- The runs themselves do not confirm finding 4: without the map, in 20 matches, men getting back in line did not go with less danger. In the planned test, a man's extra effort did not either.
 
 All numbers, including the failed ones: [docs/results.md](docs/results.md).
 
 ## What it cannot tell you
 
-It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. About a third of the positions are estimates. One league, 20 matches: a number is a reason to look at the clip.
+It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. More than a third of the positions are estimates. One league, 20 matches: a number is a reason to look at the clip.
 
 ## Use it in your own code
 

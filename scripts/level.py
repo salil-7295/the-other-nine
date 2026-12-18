@@ -1,9 +1,11 @@
 """Do the runs themselves show "get level, not deep"? No map and no prices, all 20 matches.
 
 Outcome: log of the highest EPV the opponent reached 3 to 10 s after the loss. Held fixed: the match,
-the men ahead of the ball at the loss, the ball then and after 3 s, its speed, and the EPV after 3 s.
+the men ahead of the ball at the loss, the ball then and after 3 s, its speed, and the EPV at the
+start of the possession running after 3 s. The attackers are not held fixed.
 The rule, written before the one run: five metres back by a man ahead of the ball go with less danger
-(p < .05, below zero in at least 16 of 20 matches). Writes docs/level.json."""
+(p < .05, below zero in at least 16 of 20 matches). The last look was added after the run and is only
+reported. Writes docs/level.json."""
 
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -16,9 +18,11 @@ from othernine.io import FIT_MATCHES, FPS, TEST_MATCHES, load_match
 from othernine.losses import _number, find_losses, possessions_of, pressers, to_review
 from othernine.runs import SECONDS
 
+# name: (its column, the other runs held fixed)
 LOOKS = {"Five metres back by a man ahead of the ball": (1, 2),
          "Five metres back by a man behind the ball": (2, 1),
-         "One more man back to where the ball was lost": (3, 2)}         # column, the other run held fixed
+         "One more man back to where the ball was lost": (3, 2),
+         "One more man ahead of the ball at the loss (not in the rule)": (4, (1, 2))}
 
 
 def one_match(match_id: int) -> list[list]:
@@ -60,14 +64,15 @@ def main():
     held = np.column_stack([match[:, None] == np.unique(match), rows[:, 4:-1]])
     out = {"losses": len(rows), "looks": {}}
     for name, (column, other) in LOOKS.items():
-        design = np.column_stack([held, rows[:, other]])
+        fixed = held if column != 4 else np.delete(held, len(np.unique(match)), axis=1)
+        design = np.column_stack([fixed, rows[:, other]])
         x, left = _residual(rows[:, column], design), _residual(y, design)
         per_match = [100 * (x[k] @ left[k]) / (x[k] @ x[k]) for k in (match == m for m in np.unique(match))]
         out["looks"][name] = summarise(per_match, "-" if column == 1 else None)
     path = Path(__file__).resolve().parents[1] / "docs" / "level.json"
     path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     for name, v in out["looks"].items():
-        print(f"{name:46s} {v['mean']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}] p={v['p']:.3f}, "
+        print(f"{name:62s} {v['mean']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}] p={v['p']:.3f}, "
               f"below zero in {v['matches'] - v['positive']} of {v['matches']} ({out['losses']} losses)")
 
 

@@ -69,7 +69,7 @@ def main():
     dots(b, [("how far he is from home", plan["P2 getting closer to home follows distance"], INK),
              ("how much his run is worth", plan["P2 getting closer to home follows worth"], ACCENT)])
     b.set_xlabel("how strongly it goes with metres closer to home in 3 s")
-    title(b, "3. Distance sets the run. Worth does not.",
+    title(b, "3. Distance sets the run. Worth hardly does.",
           "Players run home harder when they are far away,\nnot when their run matters more.")
     maps = list(r["five_metres_back"].values())
     for part, colour, style in ((maps[1], "#8b98a4", "--"), (maps[0], ACCENT, "-")):
