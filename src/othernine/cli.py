@@ -51,7 +51,7 @@ def _check(args: argparse.Namespace) -> None:
     from .checks import as_text, run_checks
     print(f"Recomputing the test on {len(TEST_MATCHES)} matches the map never saw "
           "(the first time, this downloads about 900 MB) ...", file=sys.stderr)
-    result = run_checks(jobs=args.jobs)
+    result = run_checks(TEST_MATCHES, args.jobs)
     print(as_text(result))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
         (("match",), dict(nargs="+", type=int, help="match id, e.g. 1996436")), out, show)
     add("matches", _matches, "list the open matches")
     add("check", _check, "recompute every number of the test",
-        (("-j", "--jobs"), dict(type=int, default=4)), out)
+        (("-j", "--jobs"), dict(type=int, default=4, help="matches at a time (default: 4)")), out)
     add("fit", _fit, "learn a value map from matches of your choice",
         (("match",), dict(nargs="*", type=int, help="match ids (default: the ten it ships with)")),
         out)

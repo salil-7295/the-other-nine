@@ -11,6 +11,8 @@ import os
 import sys
 import urllib.error
 import urllib.request
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -199,6 +201,26 @@ def _parse_tracking(path: Path, index: dict[int, int]) -> dict[str, np.ndarray]:
             "possession": np.asarray(groups)}
 
 
+def _from_cache(stored: Path) -> dict[str, np.ndarray] | None:
+    """The arrays kept from last time; None if there are none, or if the file is damaged."""
+    try:
+        with np.load(stored) as z:
+            return {k: z[k] for k in z.files}
+    except (OSError, EOFError, ValueError, zipfile.BadZipFile, zlib.error):
+        return None
+
+
+def _to_cache(stored: Path, arrays: dict[str, Any]) -> None:
+    """Keep the arrays for next time. A full or read-only disk only costs that time, so go on."""
+    part = stored.with_name(f"{stored.stem}.{os.getpid()}.part.npz")
+    try:
+        stored.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(part, **arrays)
+        part.replace(stored)
+    except OSError as error:
+        print(f"othernine: could not keep {stored.name} for next time: {error}", file=sys.stderr)
+
+
 def load_match(match_id: int, folder: Path | None = None, cache: bool = True) -> Match:
     """One match, from local files or downloaded. Parsed tracking is cached next to the package's
     downloads; the cache only depends on the source file, so it is safe to delete."""
@@ -210,17 +232,15 @@ def load_match(match_id: int, folder: Path | None = None, cache: bool = True) ->
 
     tracking_file = source / f"{match_id}_tracking_extrapolated.jsonl"
     stored = cache_dir() / "arrays" / f"{match_id}-{tracking_file.stat().st_size}.npz"
-    arrays: dict[str, Any]
-    if cache and stored.exists():
-        with np.load(stored) as z:
-            arrays = {k: z[k] for k in z.files}
-    else:
-        arrays = _parse_tracking(tracking_file, {int(p): i for i, p in enumerate(ids)})
+    arrays: dict[str, Any] | None = _from_cache(stored) if cache else None
+    if arrays is None:
+        try:
+            arrays = _parse_tracking(tracking_file, {int(p): i for i, p in enumerate(ids)})
+        except (ValueError, KeyError, TypeError) as error:
+            raise DataError(f"{tracking_file} is damaged or not in SkillCorner's format. Delete it, "
+                            "and it is fetched again.") from error
         if cache:
-            stored.parent.mkdir(parents=True, exist_ok=True)
-            part = stored.with_name(f"{stored.stem}.{os.getpid()}.part.npz")
-            np.savez_compressed(part, **arrays)       # type: ignore[arg-type]  # only arrays in it
-            part.replace(stored)
+            _to_cache(stored, arrays)
     if not np.array_equal(arrays["frame"], np.arange(len(arrays["frame"]))):
         raise ValueError(f"match {match_id}: tracking frames are not 0..N-1")
 

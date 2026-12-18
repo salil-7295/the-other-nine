@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -30,6 +31,7 @@ def _t_tail(t: float, df: int) -> float:
     return float(1 - np.interp(np.arctan(abs(t) / np.sqrt(df)), a, area) / area[-1])
 
 
+@lru_cache
 def _t_quantile(df: int, p: float = 0.05) -> float:
     low, high = 0.0, 200.0
     for _ in range(60):
@@ -332,9 +334,13 @@ def _part(parts: list[dict[str, Any]], kind: str) -> dict[str, Any]:
 
 
 def run_checks(matches: Sequence[int] = TEST_MATCHES, jobs: int = 4) -> dict[str, Any]:
-    """Every number of docs/results.json except the ones of scripts/level.py, as plain numbers."""
-    with ProcessPoolExecutor(min(jobs, len(matches))) as pool:
-        parts = list(pool.map(check_match, matches))
+    """Every number of docs/results.json, as plain numbers. `jobs` matches at a time, each in its own
+    process; with one job everything stays in this one."""
+    if jobs > 1:
+        with ProcessPoolExecutor(min(jobs, len(matches))) as pool:
+            parts = list(pool.map(check_match, matches))
+    else:
+        parts = [check_match(m) for m in matches]
     plan, later = _part(parts, "feet"), _part(parts, "pass")
     per: Callable[[str], list[Any]] = plan["per"]
     runs: pd.DataFrame = plan["runs"]

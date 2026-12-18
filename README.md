@@ -78,7 +78,7 @@ It doesn't know your plan. Maybe your striker was told to stay up. It shows whic
 
 ## Use it in your own code
 
-Positions in metres, own goal at x = -52.5:
+Positions in metres, own goal at x = -52.5 ([all functions](https://salil-7295.github.io/the-other-nine/api/)):
 
 ```python
 from othernine import ValueMap

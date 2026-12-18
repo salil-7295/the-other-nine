@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 OWN_GOAL = (-52.5, 0.0)
 HALF_LENGTH, HALF_WIDTH = 52.5, 34.0
@@ -34,22 +35,22 @@ DANGER_FLOOR = 0.005           # EPV below this is treated as this before taking
 DEFAULT_MAP = Path(__file__).parent / "models" / "valuemap.json"
 
 
-def _moments(ball: np.ndarray, *players: np.ndarray
+def _moments(ball: ArrayLike, *players: ArrayLike
              ) -> tuple[Callable[[np.ndarray], np.ndarray], np.ndarray, list[np.ndarray]]:
     """Check the shapes: ball (N, 2) and players (N, P, 2), or one moment without the N: ball (2,)
     and players (P, 2) or (2,). Returns a function that gives the answer the shape of the question,
     then ball and players with all their axes."""
-    ball, them = np.asarray(ball, float), [np.asarray(p, float) for p in players]
+    at, them = np.asarray(ball, float), [np.asarray(p, float) for p in players]
     back = lambda answer: answer
-    if ball.shape == (2,) and all(p.shape[-1:] == (2,) and p.ndim <= 2 for p in them):
+    if at.shape == (2,) and all(p.shape[-1:] == (2,) and p.ndim <= 2 for p in them):
         one = all(p.ndim == 1 for p in them)
         back = (lambda answer: answer[0, 0]) if one else (lambda answer: answer[0])
-        ball, them = ball[None], [p.reshape(1, -1, 2) for p in them]
-    if ball.ndim != 2 or ball.shape[1] != 2 or any(
-            p.ndim != 3 or p.shape[2] != 2 or len(p) != len(ball) for p in them):
+        at, them = at[None], [p.reshape(1, -1, 2) for p in them]
+    if at.ndim != 2 or at.shape[1] != 2 or any(
+            p.ndim != 3 or p.shape[2] != 2 or len(p) != len(at) for p in them):
         raise ValueError("expected (x, y) in metres: ball (2,) with players (2,) or (P, 2), or many "
                          "moments at once: ball (N, 2) with players (N, P, 2)")
-    return back, ball, them
+    return back, at, them
 
 
 def goal_frame(points: np.ndarray, ball: np.ndarray) -> np.ndarray:
@@ -137,33 +138,33 @@ class ValueMap:
     # -- reading the map ---------------------------------------------------------------------
     # Every method takes many moments at once, players (N, P, 2) with ball (N, 2), and answers
     # (N, P); or one moment, players (P, 2) or (2,) with ball (2,).
-    def value(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
+    def value(self, points: ArrayLike, ball: ArrayLike) -> np.ndarray:
         """Log danger each defender adds where he stands (negative = he lowers it)."""
-        back, ball, (points,) = _moments(ball, points)
-        return back(kernels(points, ball, self.centres, self.width) @ self.defend)
+        back, at, (where,) = _moments(ball, points)
+        return back(kernels(where, at, self.centres, self.width) @ self.defend)
 
-    def worth(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
+    def worth(self, start: ArrayLike, end: ArrayLike, ball: ArrayLike) -> np.ndarray:
         """About how many per cent less danger goes with a defender at `end`, not at `start`."""
         return 100 * (self.value(start, ball) - self.value(end, ball))
 
-    def worth_error(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
+    def worth_error(self, start: ArrayLike, end: ArrayLike, ball: ArrayLike) -> np.ndarray:
         """Jackknife standard error of `worth`, leaving out one match at a time."""
-        back, ball, (start, end) = _moments(ball, start, end)
+        back, at, (here, there) = _moments(ball, start, end)
         n = len(self.defend_loo)
         if n < 2:
-            return back(np.full(start.shape[:2], np.nan))
-        move = (kernels(start, ball, self.centres, self.width)
-                - kernels(end, ball, self.centres, self.width))
+            return back(np.full(here.shape[:2], np.nan))
+        move = (kernels(here, at, self.centres, self.width)
+                - kernels(there, at, self.centres, self.width))
         each = 100 * move @ self.defend_loo.T
         return back(np.sqrt((n - 1) / n * ((each - each.mean(-1, keepdims=True)) ** 2).sum(-1)))
 
-    def support(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
+    def support(self, points: ArrayLike, ball: ArrayLike) -> np.ndarray:
         """How many defenders the fitting data had around each position, on average."""
-        back, ball, (points,) = _moments(ball, points)
-        near = kernels(points, ball, self.centres, self.width)
+        back, at, (where,) = _moments(ball, points)
+        near = kernels(where, at, self.centres, self.width)
         return back(near @ self.density / np.maximum(near.sum(-1), 0.25))
 
-    def supported(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
+    def supported(self, points: ArrayLike, ball: ArrayLike) -> np.ndarray:
         """False where the fitting data almost never had a defender. Do not price those."""
         return np.nan_to_num(self.support(points, ball), nan=0.0) >= self.min_density
 
@@ -223,9 +224,9 @@ class ValueMap:
             encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_MAP) -> ValueMap:
+    def load(cls, path: str | Path | None = None) -> ValueMap:
         """The map shipped with the package, or one saved with `save`."""
-        z = json.loads(Path(path).read_text(encoding="utf-8"))
+        z = json.loads(Path(path or DEFAULT_MAP).read_text(encoding="utf-8"))
         a = {k: np.array(z[k], float) for k in ("centres", "defend", "attack", "context_coef",
                                                 "context_only", "density")}
         loo = np.array(z["defend_loo"], float).reshape(-1, len(a["centres"]))

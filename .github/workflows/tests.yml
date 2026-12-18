@@ -1,8 +1,20 @@
 name: tests
-on: [push, pull_request]
+on: [push, pull_request, workflow_call]       # release.yml calls it: no release without these
 permissions:
   contents: read
 jobs:
+  quality:
+    name: lint, types, coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,quality,kloppy]" numpy==2.4.6      # numpy's own types change
+      - run: ruff check
+      - run: mypy
+      - run: pytest -q --cov --cov-report=term-missing
   test:
     name: Python ${{ matrix.python-version }}, ${{ matrix.os }}${{ matrix.note }}
     runs-on: ${{ matrix.os }}

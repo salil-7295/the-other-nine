@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from .io import FPS, Match
 from .losses import JUDGE_S, pressers
@@ -43,15 +44,15 @@ class Runs:
         return int(np.argmax(np.where(ok, self.offered, -np.inf))) if ok.any() else None
 
 
-def price_runs(value_map: ValueMap, path: np.ndarray, ball: np.ndarray, home: np.ndarray,
-               pressed: np.ndarray | None = None, seconds: float = SECONDS) -> Runs:
+def price_runs(value_map: ValueMap, path: ArrayLike, ball: ArrayLike, home: ArrayLike,
+               pressed: ArrayLike | None = None, seconds: float = SECONDS) -> Runs:
     """path (T, P, 2): positions from the loss to `seconds` later. ball (2,): where it was lost.
     home (P, 2): usual spots. All with the defending team attacking towards +x."""
-    path, home = np.asarray(path, float), np.asarray(home, float)
+    path, spots = np.asarray(path, float), np.asarray(home, float)
     ball = np.asarray(ball, float).reshape(1, 2)
     pressed = np.zeros(path.shape[1], bool) if pressed is None else np.asarray(pressed, bool)
     start, end = path[0], path[-1]
-    way = home - start
+    way = spots - start
     distance = np.linalg.norm(way, axis=1)
     reach = np.minimum(distance, HOME_SPEED * seconds)
     target = start + way * (reach / np.maximum(distance, 1e-6))[:, None]
@@ -65,7 +66,7 @@ def price_runs(value_map: ValueMap, path: np.ndarray, ball: np.ndarray, home: np
     step = np.linalg.norm(np.diff(path[::2], axis=0), axis=-1)
     known = (value_map.supported(start[None], ball)[0] & value_map.supported(target[None], ball)[0]
              & np.isfinite(offered) & np.isfinite(made))
-    return Runs(start, end, home, target, offered, offered_se, made, made_se,
+    return Runs(start, end, spots, target, offered, offered_se, made, made_se,
                 np.nansum(step, axis=0), known, pressed)
 
 

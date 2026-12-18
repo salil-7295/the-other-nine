@@ -60,6 +60,7 @@ from .io import FPS, Match
 if TYPE_CHECKING:
     from kloppy.domain import TrackingDataset
 
+__all__ = ["from_kloppy"]
 REACH_M = 2.5           # the nearest man has the ball when it is this close to him ...
 TOUCH_S = 0.5           # ... for this long: a pass flies past an opponent in less
 KEEP_S = 1.0            # a team that had the ball for less never really had it to lose

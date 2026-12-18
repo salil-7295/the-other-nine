@@ -1,13 +1,22 @@
 name: release
-# Started by hand only. Publishes to PyPI without a password: on pypi.org, add this repository and
-# the file name release.yml as a "trusted publisher" of othernine first.
-on: workflow_dispatch
+# Started by hand. Without "publish" it is a rehearsal: everything except the upload.
+# Publishes to PyPI without a password: on pypi.org, add this repository, the file name release.yml
+# and the environment pypi as a "trusted publisher" of othernine first.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to PyPI and make a GitHub release (a version can only be uploaded once)
+        type: boolean
+        default: false
+permissions:
+  contents: read
 jobs:
-  pypi:
+  tests:
+    uses: ./.github/workflows/tests.yml
+  build:
+    needs: tests
     runs-on: ubuntu-24.04
-    environment: pypi
-    permissions:
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,4 +27,45 @@ jobs:
           repo=https://github.com/salil-7295/the-other-nine
           sed -i -E "s#(!\[[^]]*\])\(docs/#\1(https://raw.githubusercontent.com/salil-7295/the-other-nine/main/docs/#; s#\]\((docs/|LICENSE)#](${repo}/blob/main/\1#g" README.md
       - run: pip install build twine && python -m build && twine check --strict dist/*
+      - name: The tests again, on the wheel that will be uploaded and far from the source code
+        run: |
+          python -m venv "$RUNNER_TEMP/clean" && cp -r tests "$RUNNER_TEMP/tests"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl pytest
+          cd "$RUNNER_TEMP" && clean/bin/python -m pytest -q tests && clean/bin/othernine demo -o demo.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+  pypi:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/othernine/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+  github:
+    needs: pypi
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Tag this commit and attach the same files, with this version's part of the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(basename dist/*.tar.gz .tar.gz | cut -d- -f2)
+          awk -v v="$version" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "othernine $version" --notes-file notes.md

@@ -17,6 +17,7 @@ from .runs import HOME_SPEED, SECONDS, loss_runs
 from .spots import UsualSpots, usual_spots
 from .valuemap import ValueMap
 
+__all__ = ["render", "review_data", "team_numbers", "typical_numbers", "write_review"]
 PAGE = Path(__file__).parent / "page"
 TYPICAL = Path(__file__).parent / "models" / "typical.json"
 BEFORE_S, AFTER_S, LONGEST_S, STEP = 2.0, 10.0, 16.0, 2   # replay: five pictures a second

@@ -35,6 +35,7 @@ quality = ["ruff==0.17.8", "mypy==2.5.0", "pandas-stubs==3.1.2.261202", "pytest-
 
 [project.urls]
 Demo = "https://salil-7295.github.io/the-other-nine/"
+Documentation = "https://salil-7295.github.io/the-other-nine/api/"
 Source = "https://github.com/salil-7295/the-other-nine"
 Issues = "https://github.com/salil-7295/the-other-nine/issues"
 Changelog = "https://github.com/salil-7295/the-other-nine/blob/main/CHANGELOG.md"
