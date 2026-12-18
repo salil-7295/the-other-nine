@@ -1,112 +1,85 @@
-# The other nine: shape debt after losing the ball
+# The other nine
 
-After a loss, analysis usually stops at the counter-press. This project measures everyone
-else. For each defender we learn **his own settled slot** in
-his team's defensive shape, then follow how far he is from it in the seconds after a loss. Averaged
-over the team, we call it **shape debt**. Teams that are still in debt 3 seconds after the loss
-concede more ground in the next 5 seconds, wherever on the pitch the ball was lost.
+**You lose the ball. One or two players press. Of the other nine, whose run home matters most, and did he make it?**
 
-![A real loss: Auckland FC lose the ball high against Western Sydney](docs/figures/fig1_sequence.png)
+`othernine` puts a price on every one of those runs and turns a match into a one-page review: one HTML file, no server, no internet.
 
-*Figure 1. One loss, three moments: settled shape (dashed), real shape (filled), the three
-players furthest from their slots (arrows). Western Sydney carry the ball 29 m.*
+![A real review: the same player, two similar chances to run home](docs/figures/review.png)
+
+*Auckland FC v Macarthur FC. Same player, same run on offer. Once he came back 12 m, once he did not.*
+
+## Try it
+
+```bash
+pip install git+https://github.com/salil-7295/the-other-nine
+othernine demo --open              # an invented match, downloads nothing
+othernine review 1996436 --open    # a real one, fetches 90 MB once
+```
 
 ## Why
 
-Coaches treat the reaction to a loss as a whole-team job, but data tools score it through the
-presser. A full-back caught upfield, or a winger who jogs back, never appears in pressing
-metrics. Shape debt measures that, per team, role and player, from tracking alone.
+After a loss, reviews look at the player who presses. The others get "track back!" and little else. A coach has five minutes and needs three things: who was needed at home, did he come, and which clip shows it.
 
-## Data
+## What you get
 
-SkillCorner Open Data, A-League 2024/25: 20 matches of 10 fps broadcast tracking with Dynamic
-Events and Phases of Play (pinned revision `4340d27`). No other data is used.
+- **Who was needed.** For every loss, the player whose run home was worth most at that moment, and how far he came in three seconds.
+- **Two clips to show.** A similar run was on offer, one man went, one did not. Often it is the same man.
+- **Every loss on one chart,** with a replay. Move a player and see what another position would have been worth.
+- **The clip list for your video tool,** as a Sportscode-style XML timeline or a spreadsheet.
 
-## Method
+Set pieces and kick-offs are left out. Players the camera did not see are marked.
 
-1. **Settled slots.** For each team and match, take the frames where SkillCorner's Phases of Play
-   says the team defends in a low, medium or high block. A player's slot is his mean offset from
-   the team's outfield centroid in those frames, computed separately for 9 ball zones (a 3 x 3
-   grid), because a block shifts with the ball.
-2. **Deviation and debt.** At every frame, a player's deviation is the distance from his
-   current offset to his slot. We subtract his own median deviation in organised defending, so a
-   full-back who always roams is not "out of shape" when he roams. Shape debt is the team mean.
-3. **Losses.** Of 1,073 open-play losses we keep the 645 where the opponent really takes the
-   ball (a possession lasting 1 s or ending in a pass). A window ends at 10 s, a regain or a
-   dead ball.
-4. **Outcome, fixed in advance.** Ground conceded from 3 s to 8 s: how far the ball moves
-   towards the losing team's goal *after* we measure debt (448 losses lasting 8 s), so early
-   danger is not read as its own cause.
+## How it works
 
-Uncertainty is a bootstrap over matches (2,000 resamples).
+1. **Home.** For each player we learn where he stands when his team defends in order, for every position of the ball. One small regression per player, from this match only.
+2. **Worth.** A map, learned from real possessions, gives each defender a number for where he stands: how much danger goes with a man there. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. The ball, its speed, the chance at that moment and all ten attackers are held fixed. A run is worth the difference between its end and its start.
+3. **The run on offer.** When the ball is lost, we price a firm run home for three seconds (5 m/s), with only what the player could know then.
 
-## Results
+The details and the choices we rejected are in [docs/method.md](docs/method.md).
 
-![Evidence](docs/figures/fig2_evidence.png)
+## What we found
 
-*Figure 2. (a) Team shape debt after a loss (95% band). (b) Ground conceded 3–8 s by debt
-tercile at 3 s, within the third of the loss; labels: loose minus tight, 95% CI. (c) Distance
-from own slot beyond his usual, by role.*
+The map was learned on ten matches. The rules of the test were [written down first](docs/analysis-plan.md), then the other ten matches were opened once.
 
-- **Debt is paid slowly.** The average team starts 3.2 m in debt and is still at 2.7 m after 3 s
-  and 2.1 m after 10 s (Fig. 2a).
-- **Debt at 3 s costs ground.** Comparing losses in the same third, the loosest third of teams
-  concede 4.6 m more than the tightest between 3 s and 8 s (95% CI 2.3 to 7.0). The gap holds in
-  every third: own third +5.0 m, middle +3.6 m, attacking +5.7 m (Fig. 2b). Measuring debt
-  against the team's average deviation instead of each player's gives +4.8 m.
-- **Full-backs and wingers carry the debt.** Defensive midfielders are back within 0.8–1.1 m of
-  their usual at 3 s; full-backs, wingers and wing-backs are 1.8–3.2 m away (Fig. 2c).
-- **It is a team habit.** Team debt at 3 s correlates ρ = 0.66 between two halves of each
-  team's matches; per player it is moderate (ρ = 0.32, 84 players), so players get a review
-  list, not a league table (`outputs/defender_recovery.csv`).
+![Three findings on ten unseen matches](docs/figures/evidence.png)
 
-### What did not work
+1. **The map reads danger in matches it never saw** (8 of 10). It adds to counting the men behind the ball.
+2. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10 matches), not when their run matters more.
+3. **Get level with the ball.** Five metres back are worth about 1.5% less danger for a man ahead of the ball, and next to nothing once he is behind it. Yet only one in four of them is level with that spot three seconds later. (Looked at after the test. A second map, learned on the test matches alone, says the same.)
 
-- **Prediction on unseen matches is small.** Adding debt to a context model (where the ball was
-  lost, players behind the ball, number of pressers) raises held-out R² from 0.064 to 0.081
-  (gain +0.017, CI −0.005 to 0.038). Debt describes a real tendency; it does not forecast a
-  single transition.
-- **A snapshot cannot assign blame.** We tested the obvious next step: when a pass breaks a
-  line, is the defender whose lane it crossed the one most out of his slot? Over 2,213 line
-  breaks, he is the furthest out in his line 30.9% of the time. Chance is 32.6%, and the same
-  rule at random organised moments gives 33.6%. Successful and failed breaks look the same.
-  Blaming one defender from one frame is not supported, so we don't.
-- **Recovery time per player is noisy** (split-half ρ = 0.07); debt at a fixed second is the
-  stable measure.
-- SkillCorner labels line breaks only in organised defence, so they can't be a transition
-  outcome.
+In a typical match the man who is needed most is 15 m from home when the ball is lost, and still 12 m away three seconds later.
 
-## Related work
+## What did not work
 
-Our slots are close to the "expected positions" of
-[bchm513](https://github.com/bchm513/analytics_cup), and we build on transition work by
-[DTAF](https://github.com/scoreadvise/defensive-transition-analysis-framework),
-[DRED](https://github.com/ek-projects/defensive-re-expansion-debt),
-[permyakov-andrew](https://github.com/permyakov-andrew/analytics_cup2026) and
-[Mind the Gap](https://github.com/hadisotudeh/analytics_cup2). What we add: slots per player
-learned from his own team's organised blocks, the time course after a loss, an outcome measured
-after the predictor, and a placebo-tested negative on single-defender blame.
+- As a pure danger meter, the map did **not** beat a simple pitch-control model or a count of men behind the ball on the test matches. What it adds is *who* and *where*.
+- Speed has a slight link with worth, the wrong way round, so that part of our prediction was not confirmed.
+- We could not show that a man's extra effort lowers the danger that follows. Players also run harder when they see danger.
 
-## Use it
+All numbers, including the failed ones: [docs/results.md](docs/results.md). Recompute them with `othernine check`.
 
-```bash
-git clone <this repo> && cd the-other-nine
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-make reproduce      # fetches the pinned data (needs git-lfs), runs 20 matches, about 5 min
-make test           # unit tests on hand-built frames, no data needed
+## What it cannot tell you
+
+It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. About a third of the positions are estimates. It is one league and 20 matches, so treat a single number as a reason to look at the clip.
+
+## Use it in your own code
+
+The map takes plain positions from any provider.
+
+```python
+import numpy as np
+from othernine import ValueMap
+
+value_map = ValueMap.load()
+start, end = np.array([[[20.0, 5.0]]]), np.array([[[6.0, 3.0]]])   # metres, own goal at x = -52.5
+value_map.worth(start, end, ball=np.array([[10.0, 12.0]]))          # about % less danger
 ```
 
-Every number in this README is in `outputs/results.json`, written by the run.
+`othernine fit` learns a map from your own matches.
 
-API: `load_match`, `team_shape` (slots, deviation, debt per frame), `match_transitions`,
-`defender_recovery`, `match_breaks`. It needs only numpy, pandas and matplotlib, and works on any tracking data with team phases:
-a natural function for kloppy or DataBallPy.
+## Close to this work
 
-## Limitations
+Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). We price the run of every man who does not press. Links in [docs/method.md](docs/method.md).
 
-20 matches; off-camera tracking is extrapolated; a mid-match formation change blurs the slots;
-ground conceded ignores sideways danger.
+## Data and licence
 
-Data © SkillCorner, used under the Analytics Cup terms. Code under the MIT licence
-([LICENSE.md](LICENSE.md)).
+Only [SkillCorner Open Data](https://github.com/SkillCorner/opendata) (A-League 2024/25, 20 matches, MIT), fetched from its source at a fixed revision. No data is stored here. Code: [MIT](LICENSE.md).

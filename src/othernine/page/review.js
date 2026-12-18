@@ -62,7 +62,8 @@
       const fill = isKey ? ACCENT : r.pressed ? "#9aa6b1" : MAN;
       out.push(`<circle cx="${p[0]}" cy="${-p[1]}" r="${isKey ? 1.9 : 1.6}" fill="${guess ? "#dfe5ea" : fill}" stroke="${guess ? fill : "#fff"}" stroke-width=".35" ${guess ? 'stroke-dasharray=".8 .5"' : ""}${o.pick === i ? ` style="stroke:#15202b;stroke-width:.6"` : ""}/>`);
       out.push(`<text x="${p[0]}" y="${-p[1] + .68}" text-anchor="middle" font-size="1.85" font-weight="700" fill="${guess ? "#22313f" : "#fff"}">${player(tm, r).n || ""}</text>`);
-      if (isKey) title = `<text x="${Math.min(Math.max(p[0], -46), 46)}" y="${-p[1] - 2.7}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(player(tm, r).name)}</text>`;
+      const under = isKey && Math.hypot(p[0] - h[0], p[1] + 3 - h[1]) < 6;       // keep clear of the house
+      if (isKey) title = `<text x="${Math.min(Math.max(p[0], -46), 46)}" y="${under ? -p[1] + 4.2 : -p[1] - 2.7}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(player(tm, r).name)}</text>`;
     }
     if (ball) out.push(`<circle cx="${ball[0]}" cy="${-ball[1]}" r=".95" fill="#15202b" stroke="#fff" stroke-width=".35"/>`);
     const free = ([x, y]) => Math.min(...spots.map(q => Math.hypot(q[0] - x, q[1] - y)));     // the label goes where nobody stands
