@@ -33,6 +33,14 @@ const Engine = (() => {
     const t = [1, c[0], c[1], c[0] * c[0], c[1] * c[1], c[0] * c[1]];
     return [0, 1].map(d => t.reduce((s, v, i) => s + v * player.coef[i][d], 0));
   };
-  return { value, supported, worth, home };
+  // clips [{start, end, labels: {group: text}}] as the XML timeline that Sportscode, Hudl and
+  // other video tools read, and as a spreadsheet
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const timeline = (code, clips) => `<?xml version="1.0" encoding="UTF-8"?>\n<file><ALL_INSTANCES>\n` + clips.map((c, n) =>
+    `<instance><ID>${n + 1}</ID><start>${c.start.toFixed(1)}</start><end>${c.end.toFixed(1)}</end><code>${esc(code)}</code>` +
+    Object.entries(c.labels).map(([g, v]) => `<label><group>${esc(g)}</group><text>${esc(v)}</text></label>`).join("") + "</instance>").join("\n") + "\n</ALL_INSTANCES></file>\n";
+  const sheet = clips => { const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    return [["Start (s)", "End (s)", ...Object.keys(clips[0]?.labels ?? {})], ...clips.map(c => [c.start.toFixed(1), c.end.toFixed(1), ...Object.values(c.labels)])].map(r => r.map(q).join(",")).join("\n"); };
+  return { value, supported, worth, home, timeline, sheet, esc };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

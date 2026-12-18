@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,8 @@ import pytest
 
 import othernine
 from othernine.cli import main
-from othernine.review import render, review_data
+from othernine.review import _clock, render, review_data
+from othernine.roles import line_of, name_of
 
 ENGINE = Path(othernine.__file__).parent / "page" / "engine.js"
 
@@ -41,6 +43,31 @@ def test_the_pair_is_alike(data):
             assert abs(a["offered"] - b["offered"]) <= 1.5
             assert abs(a["home_then"] - b["home_then"]) <= 5
             assert a["home_after"] < a["home_then"] and a["home_after"] < b["home_after"]
+
+
+def test_the_clock_names_the_half():
+    assert _clock("09:05.9", 1) == "09:05" and _clock("46:12.3", 1) == "45+1:12"
+    assert _clock("46:12.3", 2) == "46:12" and _clock("93:04.0", 2) == "90+3:04"
+
+
+def test_wide_midfielders_are_midfielders():
+    assert line_of("LM") == line_of("RM") == "midfielder" and line_of("RW") == "wide attacker"
+    assert name_of("RCB") == "right centre-back" and name_of("new") == "new"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_clips_for_a_video_tool():
+    clips = [{"start": 10, "end": 27, "labels": {"Player": 'O\'Neil <"9"> & co', "Clock": "00:15"}}]
+    script = ("const E=require(process.argv[1]),c=JSON.parse(process.argv[2]);"
+              "console.log(JSON.stringify([E.timeline('A & B',c),E.sheet(c),E.sheet([])]))")
+    out = subprocess.run(["node", "-e", script, str(ENGINE), json.dumps(clips)], check=True,
+                         text=True, capture_output=True)
+    timeline, sheet, empty = json.loads(out.stdout)
+    clip = ElementTree.fromstring(timeline.encode()).find("ALL_INSTANCES/instance")
+    assert (clip.find("start").text, clip.find("end").text) == ("10.0", "27.0")
+    assert clip.find("code").text == "A & B"
+    assert clip.find("label/text").text == 'O\'Neil <"9"> & co'
+    assert sheet.splitlines()[0] == '"Start (s)","End (s)","Player","Clock"' and len(empty) > 5
 
 
 def test_page_needs_no_internet(data):

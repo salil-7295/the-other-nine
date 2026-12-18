@@ -29,9 +29,8 @@ class Runs:
     target: np.ndarray      # (P, 2) how far home he could be after SECONDS at HOME_SPEED
     offered: np.ndarray     # (P,) worth of that run home
     offered_se: np.ndarray  # (P,) its standard error (jackknife over the fitting matches)
-    made: np.ndarray        # (P,) worth of the run he made
+    made: np.ndarray        # (P,) worth of the run he made, with the ball still where it was lost
     made_se: np.ndarray     # (P,)
-    own: np.ndarray         # (P,) the part of `made` beyond moving like the others
     metres: np.ndarray      # (P,) length of his run
     priced: np.ndarray      # (P,) bool: has a usual spot and stands where the map has data
     pressed: np.ndarray     # (P,) bool: went to the ball, so not one of "the other nine"
@@ -62,15 +61,10 @@ def price_runs(value_map: ValueMap, path: np.ndarray, ball: np.ndarray, home: np
 
     offered, offered_se = worth(start, target)
     made, made_se = worth(start, end)
-    move = np.where(pressed[:, None], np.nan, end - start)
-    others = np.sum(~np.isnan(move[:, 0])) - (~np.isnan(move[:, 0])).astype(int)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        block = (np.nansum(move, axis=0) - np.nan_to_num(move)) / others[:, None]
-    own = worth(start + block, end)[0]
     step = np.linalg.norm(np.diff(path[::2], axis=0), axis=-1)
     known = (value_map.supported(start[None], ball)[0] & value_map.supported(target[None], ball)[0]
              & np.isfinite(offered) & np.isfinite(made))
-    return Runs(start, end, home, target, offered, offered_se, made, made_se, own,
+    return Runs(start, end, home, target, offered, offered_se, made, made_se,
                 np.nansum(step, axis=0), known, pressed)
 
 

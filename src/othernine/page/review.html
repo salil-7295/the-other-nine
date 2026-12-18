@@ -10,29 +10,33 @@
 <header>
   <p class="eyebrow">The other nine <span id="match"></span></p>
   <h1>Worth the run?</h1>
-  <p class="lead">You lose the ball. One or two players go and press it. Of the others, whose run home matters most, and did he make it?</p>
+  <p class="lead">You lose the ball. Usually one or two players go and press it. Of the others, whose run home matters most, and did he make it?</p>
   <div class="teams" id="teams" role="tablist" aria-label="Team that lost the ball"></div>
 </header>
 <main>
   <section class="answer" id="answer" aria-live="polite"></section>
   <section class="pair" id="pair" hidden>
-    <h2>Two to show side by side</h2>
-    <p class="sub">A similar run home was on offer. One man went, the other did not. Both pictures are three seconds after the loss.</p>
+    <h2 id="pairtitle"></h2>
+    <p class="sub">A similar run home was there to make. Both pictures show three seconds after the loss.</p>
     <div class="two" id="two"></div>
   </section>
   <section>
     <div class="head">
-      <h2>Every loss, the most important first</h2>
-      <div class="tools">
-        <label>Order by <select id="order">
+      <h2>Every loss</h2>
+      <p class="sub">Each dot is one loss and the player whose run home was worth most. Pick a dot, a name or a clip.</p>
+    </div>
+    <div class="plot"><svg id="dots" role="img" aria-label="Every loss: how much the run home was worth, and how much closer the player got"></svg><div class="tip" id="tip" hidden></div>
+      <p class="key"><span><i class="dot none"></i>no shot</span><span><i class="dot shot"></i>a shot followed</span><span><i class="dot cam"></i>camera did not see him</span></p></div>
+    <div class="who"><h3>Whose run was it?</h3><div id="who"></div><p id="whosub"></p></div>
+    <div class="desk">
+      <div class="clips">
+        <label class="order">Order by <select id="order">
           <option value="left">run left undone</option>
           <option value="danger">danger that followed</option>
           <option value="time">match clock</option></select></label>
-        <button id="csv" type="button">Download clip list</button>
+        <ol class="list" id="list"></ol>
+        <button id="all" type="button" class="wide"></button>
       </div>
-    </div>
-    <div class="desk">
-      <ol class="list" id="list"></ol>
       <div class="stage">
         <div class="caption" id="caption"></div>
         <div class="pitch" id="pitch"><canvas id="heat" width="112" height="74" hidden></canvas><svg id="field" viewBox="-56 -37 112 74" tabindex="0" role="img" aria-label="Replay of the loss"></svg></div>
@@ -51,20 +55,32 @@
       <aside class="nine" id="nine"></aside>
     </div>
   </section>
+  <section class="take">
+    <div>
+      <h2>Take the clips to your video tool</h2>
+      <p class="sub">The clips in the list above, from five seconds before each loss to twelve after. Type where the two halves start in your video file.</p>
+    </div>
+    <div class="takebar">
+      <label>First half starts at <input id="k1" value="0:00" inputmode="numeric" size="7"></label>
+      <label>Second half starts at <input id="k2" placeholder="1:02:30" inputmode="numeric" size="7"></label>
+      <button id="xml" type="button" class="solid">Timeline file (XML)</button>
+      <button id="csv" type="button">Spreadsheet (CSV)</button>
+    </div>
+  </section>
   <section class="read">
     <div>
       <h2>How to read it</h2>
       <p><b>Home</b> is where a player usually stands when his team defends in order and the ball is in that spot. It is learned from his own team in this match.</p>
-      <p><b>Worth</b> is how much less danger went with a man being there, in ten other matches. Danger is the best scoring chance the opponent reached in the next eight seconds. A run of 4% is a big one: one man rarely changes more.</p>
-      <p><b>The run that matters most</b> is judged at the moment the ball is lost, with only what the player could know then: a firm run home for three seconds, with the ball where it was lost.</p>
-      <p>Players who went to press the ball are not judged.</p>
+      <p><b>Worth 4%</b> means this: in ten other matches, when a man stood at the end of that run and not at its start, the danger was about 4% lower. Danger is the best scoring chance the opponent reached in the next eight seconds. So a 5.0% chance of a goal becomes 4.8%. One man rarely changes more. Five men do.</p>
+      <p><b>The run that matters most</b> is judged at the moment the ball is lost, with only what the player could know then: a firm run home for three seconds, with the ball where it was lost. Players high up the pitch have the most to give, so it is often a midfielder or a forward.</p>
+      <p><b>Players who went to press the ball</b> are not judged.</p>
     </div>
     <div>
       <h2>What it cannot tell you</h2>
       <p><b>It does not know your plan.</b> If your striker stays up for the counter, that is a choice. The number shows what the choice costs.</p>
-      <p><b>It does not prove the run would have stopped the attack.</b> It shows which layouts went with less danger. Players also run harder when they see danger.</p>
+      <p><b>It does not prove the run would have stopped the attack.</b> It shows which positions went with less danger. Players also run harder when they see danger.</p>
       <p><b>About a third of the positions are estimates,</b> because the TV camera did not show the player. They have a dashed edge. Check those on video.</p>
-      <p><b>One league, ten matches.</b> The thin line behind each bar is the range the number could lie in.</p>
+      <p><b>One league, ten matches.</b> The thin line behind each bar shows how far the number moves when the map is learned again without one of its matches.</p>
     </div>
   </section>
 </main>

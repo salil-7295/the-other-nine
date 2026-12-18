@@ -47,13 +47,6 @@ def test_price_of_runs(value_map):
     assert runs.key in (1, 2) and runs.key != 3                  # the presser is never the key man
 
 
-def test_moving_with_the_others_is_not_an_extra_run(value_map):
-    start = np.array([[10, 0], [10, 10], [10, -10]], float)
-    shift = np.array([-6.0, 1.0])
-    runs = price_runs(value_map, path(start, start + shift), np.zeros(2), start + shift)
-    assert np.allclose(runs.own, 0, atol=1e-9) and (runs.metres > 6).all()
-
-
 def test_nobody_to_price(value_map):
     runs = price_runs(value_map, path([[0, 0]], [[0, 0]]), np.zeros(2), np.full((1, 2), np.nan))
     assert runs.key is None
@@ -95,6 +88,39 @@ def test_loss_ends_when_the_ball_is_dead():
     losses = find_losses(m)
     assert losses.iloc[0].window_s == 5.0 and np.isnan(losses.iloc[0].won_back_s)
     assert not losses.iloc[0].established                        # a loose ball, not a real loss
+
+
+def test_a_pass_cut_out_is_a_loss_from_the_moment_the_opponent_has_it():
+    m = toy_match([dict(team_id=1, player_id=11, frame_start=50, frame_end=70,
+                        pass_outcome="unsuccessful"),
+                   dict(team_id=2, player_id=21, frame_start=88, frame_end=120, time_start="00:08.8"),
+                   dict(team_id=2, player_id=22, frame_start=130, frame_end=150,
+                        pass_outcome="successful")])
+    m.ball[88] = [20, 5]
+    losses = find_losses(m)
+    assert len(losses) == 1 and losses.kind[0] == "pass" and losses.player_id[0] == 11
+    assert losses.frame[0] == 88 and losses.clock[0] == "00:08.8"
+    assert (losses.x[0], losses.y[0]) == (20, 5)                 # where the opponent took it
+
+
+def test_a_pass_astray_that_a_team_mate_wins_back_is_no_loss():
+    m = toy_match([dict(team_id=1, player_id=11, frame_start=50, frame_end=70,
+                        pass_outcome="unsuccessful"),
+                   dict(team_id=1, player_id=12, frame_start=88, frame_end=120)])
+    assert len(find_losses(m)) == 0
+
+
+def test_a_shot_belongs_to_one_loss_only():
+    m = toy_match([dict(team_id=1, player_id=11, frame_start=10, frame_end=20,
+                        end_type="possession_loss"),
+                   dict(team_id=2, player_id=21, frame_start=25, frame_end=60, lead_to_shot=True),
+                   dict(team_id=1, player_id=12, frame_start=70, frame_end=90,
+                        end_type="possession_loss"),
+                   dict(team_id=2, player_id=22, frame_start=95, frame_end=170, end_type="shot",
+                        lead_to_goal=True)])
+    first, second = find_losses(m).itertuples()
+    assert np.isnan(first.shot_s) and not first.goal             # they had won the ball back
+    assert second.shot_s == 8.0 and second.goal
 
 
 def test_a_loss_out_of_play_is_no_loss():

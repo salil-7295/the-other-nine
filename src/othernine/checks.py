@@ -12,15 +12,11 @@ from .baselines import baseline_reading, load_baselines, men_behind_ball, pitch_
 from .io import FPS, TEST_MATCHES, load_match
 from .losses import find_losses, pressers
 from .possessions import match_possessions
+from .roles import DEFENDERS, line_of
 from .runs import HOME_SPEED, loss_runs
 from .spots import usual_spots
 from .valuemap import ValueMap, context
 
-ROLE = {**dict.fromkeys(("CB", "LCB", "RCB"), "centre-back"),
-        **dict.fromkeys(("LB", "RB", "LWB", "RWB"), "full-back"),
-        **dict.fromkeys(("DM", "LDM", "RDM"), "holding midfielder"), "AM": "attacking midfielder",
-        **dict.fromkeys(("LM", "RM", "LW", "RW"), "winger"),
-        **dict.fromkeys(("CF", "LF", "RF"), "striker")}
 
 
 # -- statistics: one value per match, then a t interval over matches --------------------------
@@ -60,9 +56,10 @@ def _residual(v, design):
 
 
 # -- one match --------------------------------------------------------------------------------
-def _runs_table(match, value_map) -> pd.DataFrame:
+def _runs_table(match, value_map, kind: str) -> pd.DataFrame:
     """One row per priced non-presser and loss: worth of his run home, distance, effort."""
     losses = find_losses(match)
+    losses = losses[losses.kind == kind]
     spots = {t: usual_spots(match, t) for t in match.teams}
     rows = []
     for loss in losses[losses.established].itertuples():
@@ -80,12 +77,12 @@ def _runs_table(match, value_map) -> pd.DataFrame:
         home0 = np.linalg.norm(r.home - r.start, axis=1)
         for i in free[r.priced[free]]:
             rows.append((match.match_id, loss.event_id, int(match.player_ids[players[i]]),
-                         ROLE.get(match.player_role[players[i]], "other"), r.offered[i], r.made[i],
-                         r.own[i], min(home0[i], HOME_SPEED * 3), r.metres[i] / 3,
+                         line_of(match.player_role[players[i]]), r.offered[i],
+                         min(home0[i], HOME_SPEED * 3), r.metres[i] / 3,
                          home0[i] - np.linalg.norm(r.home[i] - r.end[i]),
                          r.start[i, 0] - r.end[i, 0], seen[i]))
-    return pd.DataFrame(rows, columns=["match", "loss", "player", "role", "offered", "made", "own",
-                                       "distance", "speed", "closer", "back", "seen"])
+    return pd.DataFrame(rows, columns=["match", "loss", "player", "role", "offered", "distance",
+                                       "speed", "closer", "back", "seen"])
 
 
 def _since_the_loss(match, mp, value_map) -> pd.DataFrame:
@@ -133,22 +130,25 @@ def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
     count = baseline_reading(behind[:, None], frozen["headcount"])
     control = baseline_reading(pitch_control(match, mp), frozen["pitch_control"])
     left = x.log_danger - base @ value_map.context_only
-    k = np.isfinite(left) & (mp.since_loss <= 10)
+    both = base @ value_map.context_coef + defend + attack
     held = np.column_stack([np.ones(len(x)), x.ball[:, 0], np.abs(x.ball[:, 1]),
                             np.nan_to_num(x.ball_speed), x.epv])
 
-    def link(reading, *also):
-        design = np.column_stack([held, *also])[k]
-        return float(np.corrcoef(_residual(reading[k], design), _residual(left[k], design))[0, 1])
+    def readings(since) -> dict:
+        k = np.isfinite(left) & (since <= 10)
 
-    whole, head, control = link(defend + attack), link(count), link(control)
-    both = base @ value_map.context_coef + defend + attack
-    return {
-        "match": match_id, "runs": _runs_table(match, value_map),
-        "since": _since_the_loss(match, mp, value_map),
-        "y": x.log_danger[k], "without": (base @ value_map.context_only)[k], "with": both[k],
-        "P1": whole, "S1": link(defend, attack), "S2": link(defend, behind, behind ** 2),
-        "S3": whole - control, "S4": whole - head, "headcount": head, "pitch_control": control}
+        def link(reading, *also):
+            d = np.column_stack([held, *also])[k]
+            return float(np.corrcoef(_residual(reading[k], d), _residual(left[k], d))[0, 1])
+
+        whole, head, pitch = link(defend + attack), link(count), link(control)
+        return {"P1": whole, "S1": link(defend, attack), "S2": link(defend, behind, behind ** 2),
+                "S3": whole - pitch, "S4": whole - head, "headcount": head, "pitch_control": pitch,
+                "y": x.log_danger[k], "without": (base @ value_map.context_only)[k], "with": both[k]}
+
+    return {"match": match_id, "since": _since_the_loss(match, mp, value_map),
+            "feet": {**readings(mp.since_loss), "runs": _runs_table(match, value_map, "feet")},
+            "pass": {**readings(mp.since_cut), "runs": _runs_table(match, value_map, "pass")}}
 
 
 # -- all matches ------------------------------------------------------------------------------
@@ -180,25 +180,36 @@ def _own_run(since: pd.DataFrame) -> list:
             for m in match.unique()]
 
 
+def _r2(y, p) -> float:
+    return float(1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum())
+
+
+def _part(parts: list[dict], kind: str) -> dict:
+    """The numbers shared by the plan (balls lost at a player's feet) and the later look at
+    passes cut out."""
+    per = lambda k: [p[kind][k] for p in parts]
+    y, without, with_map = (np.concatenate(per(k)) for k in ("y", "without", "with"))
+    runs = pd.concat(per("runs"), ignore_index=True)
+    size = runs.groupby(["match", "loss"]).player.transform("size")
+    return {"per": per, "n": len(y), "runs": runs[size >= 4].reset_index(drop=True),
+            "r2": {"ball_and_epv": _r2(y, without), "with_the_map": _r2(y, with_map)}}
+
+
 def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
     with ProcessPoolExecutor(min(jobs, len(matches))) as pool:
         parts = list(pool.map(partial(check_match), matches))
-    per = lambda k: [p[k] for p in parts]
-    y, a, b = (np.concatenate(per(k)) for k in ("y", "without", "with"))
-    r2 = lambda p: float(1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum())
-    runs = pd.concat(per("runs"), ignore_index=True)
-    size = runs.groupby(["match", "loss"]).player.transform("size")
-    runs = runs[size >= 4].reset_index(drop=True)
+    plan, later = _part(parts, "feet"), _part(parts, "pass")
+    per, runs = plan["per"], plan["runs"]
     speed, closer = _effort(runs, "speed"), _effort(runs, "closer")
     on_camera = runs[runs.seen >= .8]
     top = runs.loc[runs.groupby(["match", "loss"]).offered.idxmax()]
     rest = runs.drop(top.index)
-    fastest = runs.loc[runs.groupby(["match", "loss"]).speed.idxmax()]
     share = lambda t: t.role.value_counts(normalize=True).round(3).to_dict()
+    speed2, closer2 = _effort(later["runs"], "speed"), _effort(later["runs"], "closer")
     return {
-        "matches": list(map(int, matches)), "possessions_after_a_loss": int(len(y)),
+        "matches": list(map(int, matches)), "possessions_after_a_loss": plan["n"],
         "losses": int(runs.groupby(["match", "loss"]).ngroups), "runs": int(len(runs)),
-        "r2": {"ball_and_epv": r2(a), "with_the_map": r2(b)},
+        "r2": plan["r2"],
         "primary": {
             "P1 the map reads danger on unseen matches": summarise(per("P1"), "+"),
             "P2 speed follows worth (distance fixed)": summarise(speed[0], "none"),
@@ -213,28 +224,46 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
             "S5 metres back follow worth": summarise(_effort(runs, "back")[0]),
             "S6 on camera: speed follows worth": summarise(_effort(on_camera, "speed")[0]),
             "S6 on camera: closer follows worth": summarise(_effort(on_camera, "closer")[0]),
-            "S7 a man's own extra run": summarise(_own_run(pd.concat(per("since"))), "-")},
+            "S7 a man's own extra run": summarise(_own_run(pd.concat([p["since"] for p in parts])),
+                                                  "-")},
+        "later": {
+            "possessions": later["n"], "losses": int(later["runs"].groupby(["match", "loss"]).ngroups),
+            "r2": later["r2"],
+            "P1 the map reads danger": summarise(later["per"]("P1")),
+            "S1 defenders alone, attackers fixed": summarise(later["per"]("S1")),
+            "S2 defenders, men behind the ball fixed": summarise(later["per"]("S2")),
+            "S3 map minus pitch control": summarise(later["per"]("S3")),
+            "S4 map minus headcount": summarise(later["per"]("S4")),
+            "P2 speed follows worth (distance fixed)": summarise(speed2[0]),
+            "P2 speed follows distance (worth fixed)": summarise(speed2[1]),
+            "P2 getting closer to home follows worth": summarise(closer2[0]),
+            "P2 getting closer to home follows distance": summarise(closer2[1])},
         "key_man": {
-            "role": share(top), "role_of_all_runs": share(runs),
+            "line": share(top), "line_of_all_runs": share(runs),
             "speed": float(top.speed.mean()), "speed_of_the_others": float(rest.speed.mean()),
-            "offered": float(top.offered.mean()), "offered_to_the_others": float(rest.offered.mean()),
-            "share_made": float(top.made.sum() / top.offered.sum()),
-            "is_fastest": float((top.player.to_numpy() == fastest.player.to_numpy()).mean())}}
+            "offered": float(top.offered.mean()),
+            "offered_to_the_others": float(rest.offered.mean())}}
 
 
 def as_text(result: dict) -> str:
     lines = [f"{result['possessions_after_a_loss']} possessions and {result['losses']} losses in "
              f"{len(result['matches'])} matches the map never saw", "",
              f"{'':46s} mean of matches [95% range]        sign   verdict"]
+    verdict = {None: "reported only", True: "confirmed", False: "NOT confirmed"}
+
+    def row(name, v):
+        return (f"  {name:44s} {v['mean']:+.3f} [{v['low']:+.3f}, {v['high']:+.3f}]  "
+                f"p={v['p']:.3f}  {v['positive']:2d}/{v['matches']} up  {verdict[v['confirmed']]}")
+
     for part in ("primary", "secondary"):
-        lines.append(part)
-        for name, v in result[part].items():
-            verdict = {None: "reported only", True: "confirmed", False: "NOT confirmed"}
-            lines.append(f"  {name:44s} {v['mean']:+.3f} [{v['low']:+.3f}, {v['high']:+.3f}]  "
-                         f"p={v['p']:.3f}  {v['positive']:2d}/{v['matches']} up  "
-                         f"{verdict[v['confirmed']]}")
+        lines += [part, *(row(name, v) for name, v in result[part].items())]
+    later = result["later"]
+    lines += ["", f"Run later, not in the plan: the same map after a pass was cut out "
+              f"({later['possessions']} possessions, {later['losses']} losses)"]
+    lines += [row(name, v) for name, v in later.items() if isinstance(v, dict) and "mean" in v]
     k = result["key_man"]
-    forward = k["role"].get("winger", 0) + k["role"].get("striker", 0)
-    lines += ["", f"The run worth most belongs to a winger or striker in {forward:.0%} of losses. "
-              f"He runs at {k['speed']:.2f} m/s, the others at {k['speed_of_the_others']:.2f}."]
+    back = sum(k["line"].get(name, 0) for name in DEFENDERS)
+    lines += ["", f"The run worth most belongs to a midfielder or forward in {1 - back:.0%} of "
+              f"losses. He runs at {k['speed']:.2f} m/s, the others at "
+              f"{k['speed_of_the_others']:.2f}."]
     return "\n".join(lines)
