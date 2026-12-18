@@ -65,4 +65,4 @@ A simplified pitch control and the number of men behind the ball, in `baselines.
 - Groom et al. (2026). [A Machine Learning Framework for Off Ball Defensive Role and Performance Evaluation in Football](https://arxiv.org/abs/2601.00748).
 - Bauer, Anzer (2021). [Data-driven detection of counterpressing in professional football](https://link.springer.com/article/10.1007/s10618-021-00763-7).
 - Dash et al. (2025). [Prediction-based evaluation of back-four defense with spatial control in soccer](https://arxiv.org/abs/2511.06191). Looks at the seconds after a loss.
-- In this competition: [recovery-clock](https://github.com/sunggatalimbetov/recovery-clock) (which defenders could have been goal side in time) and [first-rule](https://github.com/ShubhamTanna/first-rule) (press or protect after a turnover).
+- Other open projects on nearby questions: [recovery-clock](https://github.com/sunggatalimbetov/recovery-clock) (which defenders could have been goal side in time) and [first-rule](https://github.com/ShubhamTanna/first-rule) (press or protect after a turnover).

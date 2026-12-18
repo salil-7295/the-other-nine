@@ -1,0 +1,2 @@
+# the package on PyPI is only the package; the tests stay on GitHub
+prune tests
