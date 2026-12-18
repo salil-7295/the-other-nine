@@ -15,7 +15,7 @@ log danger = f(ball position, ball speed, EPV now, EPV now squared)
 - Because danger is on the log scale, a difference of 0.05 is about 5% less danger. A 4.0% chance becomes 3.8%.
 - **Silence.** Where the fitting data almost never had a defender (the rarest 5% of places), the map gives no number.
 - **Range.** The map is learned ten more times, each time without one match. The range shown next to a number says how far it moves (jackknife, t with 9 degrees of freedom).
-- **One man's number.** The map is learned from all twenty men together. Whether the part of a single man means anything was checked afterwards: with the other nine defenders held fixed, 1% of price went with 0.9% more danger in matches the map never saw ([results](results.md)). Most of it is whether he is behind the ball.
+- **One man's number.** The map is learned from all twenty men together. Whether the part of a single man means anything was checked afterwards: with the other nine defenders held fixed, 1% of worth went with 0.9% more danger in matches the map never saw ([results](results.md)). Most of it is whether he is behind the ball.
 
 The sum form is a choice. It cannot say "these two cover for each other". In return every man has his own number, and the whole map is 132 weights you can print.
 
@@ -25,8 +25,8 @@ For every outfield player, one ridge regression of his position on the ball posi
 
 ## The run on offer and the run made
 
-- **On offer:** from where he stands when the ball is lost, three seconds towards home at 5 m/s, or less if home is closer. Priced with the ball where it was lost.
-- **Made:** from the same start to where he really was three seconds later, priced the same way.
+- **On offer:** from where he stands when the ball is lost, three seconds towards home at 5 m/s, or less if home is closer. Judged with the ball where it was lost.
+- **Made:** from the same start to where he really was three seconds later, judged the same way.
 - **The run worth most** is the largest one on offer among the players who do not press. Pressing is SkillCorner's on-ball engagement within the three seconds.
 
 By construction, men high up the pitch have the most to give. So "it is usually a midfielder or a forward" is a description, not a discovery. And the largest of eight or so numbers is a little too large on average: read the order, and the range, more than the last decimal. Nearly half of all runs home are worth nothing or less.

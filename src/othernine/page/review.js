@@ -261,12 +261,12 @@
       others = team().all_losses - n.losses - team().set_pieces;
     el.innerHTML =
       `<p class="big">After ${n.losses} losses, the player whose run home was worth most <b>came back ${times(n.came)}</b> and <b>did not come ${times(n.stayed)}</b>.</p>` +
-      `<p class="small">Came back: at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""} ` +
+      `<p class="small">"Came back" means at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""} ` +
       `<button type="button" id="first">Start with ${f.clock}, ${esc(label(team(), fk))}</button></p>` +
-      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far that player was from home, on average: when the ball was lost, and three seconds later.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
-      `<div><b>${n.ahead ? `${n.level} of ${n.ahead} got back in line` : "Nobody caught ahead of the ball"}</b><span>${n.ahead ? `Men caught ahead of the ball who, three seconds later, were back to where it was lost: ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} ` : ""}On our map these metres count most. The runs themselves did not prove it, so check the clip.</span></div>` +
+      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far he was from home when the ball was lost, and three seconds later. Averages.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
+      `<div><b>${n.ahead ? `${n.level} of ${n.ahead} got back in line` : "Nobody caught ahead of the ball"}</b><span>${n.ahead ? `Players ahead of the ball who were level with that spot three seconds later: ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} ` : ""}On the map these metres count most. The runs did not prove it, so check the clip.</span></div>` +
       `<div><b>${blind ? `${n.losses} losses reviewed` : `${n.shots} shot${n.shots === 1 ? "" : "s"} against${n.goals ? `, ${n.goals} goal${n.goals === 1 ? "" : "s"}` : ""}`}</b><span>${blind ? "Tracking data does not say which attacks ended in a shot." : `from the same attack, within 15 seconds of the loss.${y ? ` Usual: ${(y.shots * n.losses).toFixed(0)} from this many losses.` : ""}`} Not in this review: ${team().set_pieces} losses within 15 seconds of a set piece or kick-off, and ${others} that were over within three seconds or had too few players to compare.</span></div></div>` +
-      `<p class="proof"><b>Worth 5%</b> means that with the man there, and not where he was, such moments went with about 5% less danger: a 4.0% chance of a goal becomes 3.8%. <b>Can you trust it?</b> The prices come from ten matches. In ten others, every 1% of price went with 0.9% more danger while the man was away (range 0.4 to 1.4%). Most of that is whether he is behind the ball. It is a link, not proof that his run would have stopped the attack.</p>` +
+      `<p class="proof"><b>Worth 5%</b> means this: with a defender at the end of that run, and not at its start, attacks are usually about 5% less dangerous. A 4.0% chance of a goal becomes 3.8%. It is a link, not proof that his run would have stopped the attack.</p>` +
       (blind
         ? `<p class="note">${blind === "guessed" ? "Made from tracking data alone, so the losses were guessed from the positions. In our check about half of them were losses in the event data too. Look at the clip before you use a number." : "Made from tracking data and your own list of losses."}</p>`
         : "") +
@@ -472,7 +472,7 @@
     });
     return best;
   };
-  // Why this man: the price is the step between two places, so say where both are. The map only knows
+  // Why this man: the worth is the step between two places, so say where both are. The map only knows
   // differences: ten defenders are nearly always there, so one place alone has no meaning.
   const why = () => {
     const m = moment(),
@@ -482,10 +482,10 @@
     if (!r.priced || r.pressed || !lost) return "";
     const end = [r.target[0] / 10, r.target[1] / 10],
       after = end[0] - lost[0];
-    const where = v => (Math.abs(v) < 0.5 ? "in line with" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"}`);
+    const where = v => (Math.abs(v) < 0.5 ? "level with" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"}`);
     const near = r === keyOf(m) ? rivals(m) : [];
     return (
-      `<p class="why"><b>Why ${pct(Math.max(r.offered, 0))} for ${esc(label(tm, r))}?</b> When the ball was lost he was ${where(r.past)} it and ${r.home_then.toFixed(0)} m from home. Three seconds towards home would put him ${where(after)} that spot. ${r.offered < 0.05 ? "On the map that step changes nothing, or costs a little." : "The price is that step on the map."}</p>` +
+      `<p class="why"><b>${r === keyOf(m) ? `Why ${esc(label(tm, r))}? His run home was worth most.` : `And ${esc(label(tm, r))}?`}</b> When the ball was lost he was ${where(r.past)} it, ${r.home_then.toFixed(0)} m from home. Three seconds later he could have been ${where(after)} that spot. ${r.offered < 0.05 ? "On the map that changes nothing, or costs a little." : `With a defender there instead, attacks are usually ${pct(r.offered)} less dangerous.`}</p>` +
       (near.length
         ? `<p class="why"><b>Close call:</b> ${near.slice(0, 2).map(q => `${esc(label(tm, q))} (${pct(q.offered)})`).join(" and ")} ${near.length > 1 ? "were" : "was"} worth nearly as much. Look at ${near.length > 1 ? "them all" : "both"}.</p>`
         : "")

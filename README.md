@@ -4,7 +4,7 @@
 
 When I watch La Liga or the Premier League, the camera follows the man chasing the ball. I look at the other nine. Some of their runs seem vital, some don't. I work in analytics and I love football, so I wanted to find out which, and give a coach a name and a clip instead of a shout.
 
-`othernine` puts a price on every one of those runs and turns a match into one HTML page that works offline.
+Every time the ball is lost, `othernine` works out how much each run home is worth. You see who was needed most, and if he came. One match becomes one HTML page that works offline.
 
 **[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match).
 
@@ -38,7 +38,7 @@ For every loss: the player whose run home was worth most, why him, and what he d
 - a chart of every loss, with a replay. Drag a player and see what changes
 - a clip list for your video tool, as a Sportscode-style timeline or a spreadsheet
 
-Losses right after a set piece or kick-off are left out. Players the camera didn't see are marked.
+Players the camera didn't see are marked.
 
 ## How it works
 
@@ -57,7 +57,7 @@ I learned the map on ten matches, [wrote down the rules](docs/analysis-plan.md),
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **One man's price is about the right size.** Each 1% went with 0.9% more danger while he was away (range 0.4 to 1.4). Most of that is whether he is behind the ball.
+2. **The worth is about the right size.** Each 1% went with 0.9% more danger while he was away (range 0.4 to 1.4). Most of that is whether he is behind the ball.
 3. **Distance sets the run. Worth hardly does.** The farther from home, the harder they run (10 of 10). But among men 12 m or more away, the one who mattered most came 4.4 m closer, the rest 4.5 m.
 4. **On the map, level with the ball counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball. Once he is behind it, next to nothing. Only one in four is back to where the ball was lost after three seconds.
 

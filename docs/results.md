@@ -35,16 +35,16 @@ There are 13 rows and no correction for that many. P1, the main question, would 
 
 ## Looked at later, not in the plan
 
-### Is the price of one man right?
+### Is the worth of one man's run right?
 
-The planned test is about all twenty men together. The review names one man. So we asked, for 8,290 possessions of the ten test matches: take the man whose run home is worth most. Does his price go with the danger that followed, when the ball, the attackers **and the other nine defenders** are held fixed? The rule was written down before running it, and it was rehearsed on the fitting matches.
+The planned test is about all twenty men together. The review names one man. So we asked, for 8,290 possessions of the ten test matches: take the man whose run home is worth most. Does its worth go with the danger that followed, when the ball, the attackers **and the other nine defenders** are held fixed? The rule was written down before running it, and it was rehearsed on the fitting matches.
 
 | Question | Mean [95% range] | Matches above zero | p |
 |---|---|---|---|
-| The price of one man, the other nine fixed | +0.038 [+0.019, +0.057] | 9 of 10 | 0.001 |
+| The worth of one man's run, the other nine fixed | +0.038 [+0.019, +0.057] | 9 of 10 | 0.001 |
 | The same within 10 s of a loss | +0.043 [+0.002, +0.083] | 8 of 10 | 0.041 |
 | The same, men behind the ball fixed too | +0.012 [-0.006, +0.030] | 7 of 10 | 0.169 |
-| % more danger for each 1% of price | +0.915 [+0.431, +1.399] | 9 of 10 | 0.002 |
+| % more danger for each 1% of worth | +0.915 [+0.431, +1.399] | 9 of 10 | 0.002 |
 
 - **The size is about right.** For each 1% the map charges for him, the danger that followed was 0.9% higher (range 0.4 to 1.4).
 - **Most of it is whether he is behind the ball.** With the number of men behind the ball held fixed too, the link is no longer clear.
@@ -109,7 +109,7 @@ The map ties with a count of the men behind the ball as a danger meter. A count 
 | Farthest from home among the men ahead of the ball | 40% | 55% |
 | By chance | 12% | |
 
-All rules choose among the men the map can price. When none of them is ahead of the ball, the last rule takes the man farthest from home.
+All rules choose among the men the map can judge. When none of them is ahead of the ball, the last rule takes the man farthest from home.
 
 - **This shows a different choice, not a better one.** We have no proof that the map's man is the right one.
 - **The choice is often close.** In 55% of losses the next man is less than one point behind. The review page then names him too.

@@ -495,7 +495,7 @@
  },
  "one_man": {
   "possessions": 8290,
-  "The price of one man, the other nine fixed": {
+  "The worth of one man's run, the other nine fixed": {
    "mean": 0.03812340315023637,
    "low": 0.01944355148190947,
    "high": 0.05680325481856327,
@@ -558,7 +558,7 @@
     0.01
    ]
   },
-  "% more danger for each 1% of price": {
+  "% more danger for each 1% of worth": {
    "mean": 0.9146642145702657,
    "low": 0.43063337919834876,
    "high": 1.3986950499421826,

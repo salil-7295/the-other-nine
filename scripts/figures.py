@@ -63,8 +63,8 @@ def main():
     one.set_ylim(-4.2, 5.4)
     one.set_xticks([-2, 0, 2], ["-2%", "0", "+2%"])
     one.set_yticks([-4, -2, 0, 2, 4], ["-4%", "-2%", "0", "+2%", "+4%"])
-    one.set_xlabel("his price (0 = usual for such a moment)")
-    title(one, "2. One man's price is about the right size",
+    one.set_xlabel("worth of his run (0 = usual for such a moment)")
+    title(one, "2. The worth is about the right size",
           "Danger that followed while he was away. The ball, the\n"
           "attackers and the other nine are held fixed.")
     dots(b, [("how far he is from home", plan["P2 getting closer to home follows distance"], INK),

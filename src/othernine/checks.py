@@ -392,10 +392,10 @@ def run_checks(matches: Sequence[int] = TEST_MATCHES, jobs: int = 4) -> dict[str
             "P2 getting closer to home follows distance": summarise(closer2[1])},
         "one_man": {
             "possessions": sum(p["one_man"]["n"] for p in parts),
-            "The price of one man, the other nine fixed": one("link"),
+            "The worth of one man's run, the other nine fixed": one("link"),
             "The same within 10 s of a loss": one("after a loss"),
             "The same, men behind the ball fixed too": one("men behind fixed"),
-            "% more danger for each 1% of price": one("size"),
+            "% more danger for each 1% of worth": one("size"),
             "curve": _price_against_danger(parts)},
         "same_distance": _same_distance(pd.concat([runs, later["runs"]], ignore_index=True)),
         "five_metres_back": {"the map": five_metres_back(ValueMap.load(), men),

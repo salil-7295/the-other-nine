@@ -45,9 +45,9 @@ There are 13 rows and no correction for that many. P1, the main question, would 
 
 ## Looked at later, not in the plan
 
-### Is the price of one man right?
+### Is the worth of one man's run right?
 
-The planned test is about all twenty men together. The review names one man. So we asked, for {one_n} possessions of the ten test matches: take the man whose run home is worth most. Does his price go with the danger that followed, when the ball, the attackers **and the other nine defenders** are held fixed? The rule was written down before running it, and it was rehearsed on the fitting matches.
+The planned test is about all twenty men together. The review names one man. So we asked, for {one_n} possessions of the ten test matches: take the man whose run home is worth most. Does its worth go with the danger that followed, when the ball, the attackers **and the other nine defenders** are held fixed? The rule was written down before running it, and it was rehearsed on the fitting matches.
 
 | Question | Mean [95% range] | Matches above zero | p |
 |---|---|---|---|
@@ -101,7 +101,7 @@ The map ties with a count of the men behind the ball as a danger meter. A count 
 {rules}
 | By chance | {by_chance:.0%} | |
 
-All rules choose among the men the map can price. When none of them is ahead of the ball, the last rule takes the man farthest from home.
+All rules choose among the men the map can judge. When none of them is ahead of the ball, the last rule takes the man farthest from home.
 
 - **This shows a different choice, not a better one.** We have no proof that the map's man is the right one.
 - **The choice is often close.** In {close:.0%} of losses the next man is less than one point behind. The review page then names him too.
@@ -137,7 +137,7 @@ def main():
     r = json.loads((DOCS / "results.json").read_text(encoding="utf-8"))
     one, later, far, review = r["one_man"], r["later"], r["same_distance"], r["review"]
     rules, runs = r["simple_rules"], json.loads((DOCS / "level.json").read_text(encoding="utf-8"))
-    size, (first, second) = one["% more danger for each 1% of price"], r["five_metres_back"].values()
+    size, (first, second) = one["% more danger for each 1% of worth"], r["five_metres_back"].values()
     worth = lambda v: f"{v['worth']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}]"
     plain = lambda name: name.split(" ", 1)[1][0].upper() + name.split(" ", 1)[1][1:]
     text = TEXT.format(
