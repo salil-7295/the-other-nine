@@ -2,80 +2,83 @@
 
 **You lose the ball. One or two players press. Of the other nine, whose run home matters most, and did he make it?**
 
-`othernine` puts a price on every one of those runs and turns a match into a one-page review: one HTML file, no server, no internet.
+When a team loses the ball, we all watch the man who presses. The others get a shout: "everybody back!" But their runs are not worth the same, and a coach with five minutes needs a name and a clip.
+
+`othernine` puts a price on every one of those runs and turns a match into one HTML page that works offline.
+
+**[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match).
 
 ![A real review: the same player, two similar chances to run home](docs/figures/review.png)
 
-*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he got from 15 m to 6 m from home in three seconds, once from 14 m to 13 m.*
+*Auckland FC v Macarthur FC. Same player, similar run. The first time he got from 15 m to 6 m from home in three seconds. The second time, from 14 m to 13 m.*
 
 ## Try it
 
-Python 3.10 or newer, clean environment:
+Python 3.10 or newer, in a clean environment:
 
 ```bash
 python -m venv env && source env/bin/activate    # Windows: env\Scripts\activate
 pip install git+https://github.com/salil-7295/the-other-nine
-othernine demo --open              # an invented match, downloads nothing
+othernine demo --open              # the invented match, downloads nothing
 othernine review 1996436 --open    # a real one, fetches 90 MB once
 ```
 
-Reproduce the results:
+To check my results:
 
 ```bash
 othernine check    # the test on ten unseen matches (fetches 900 MB once, then two minutes)
 othernine fit      # learns the map again from its ten matches
 ```
 
-## Why
+## What's on the page
 
-After a loss, reviews look at the presser. The others hear "track back!". A coach has five minutes and needs three things: who was needed at home, did he come, and which clip shows it.
+For every loss: the player whose run home was worth most, why him, and what he did. If someone else was close, the page names him too. You also get
 
-## What you get
+- two clips to show side by side, one where the man went and one where he didn't (the same man, if the match has such a pair)
+- a chart of every loss, with a replay. Drag a player and see what changes
+- a clip list for your video tool, as a Sportscode-style timeline or a spreadsheet
 
-- **Who was needed** in every loss, why, and what he did. Close calls are marked.
-- **Two clips to show.** A similar run was on offer: one man went, one did not. The same man twice, if the match has such a pair.
-- **Every loss on one chart,** with a replay. Move a player and see what changes.
-- **The clip list for your video tool,** as a Sportscode-style timeline or a spreadsheet.
-
-Set pieces and kick-offs are left out. Players the camera did not see are marked.
+Losses right after a set piece or kick-off are left out. Players the camera didn't see are marked.
 
 ## How it works
 
-1. **Home.** For each player we learn where he stands when his team defends in order, for every position of the ball. One small regression per player, from this match.
-2. **Worth.** A map, learned from real possessions, says how much danger goes with a defender in each place. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. The ball, the chance at that moment and all ten attackers are held fixed. A run is worth the difference between its end and its start.
-3. **The run on offer.** When the ball is lost, we price a firm run home for three seconds (5 m/s), with only what the player could know then.
+**Home** is where a player usually stands when his team is set in defence. It moves with the ball. I learn it from the match itself, player by player.
 
-Details and dropped ideas: [docs/method.md](docs/method.md).
+**Worth** comes from a map learned from real possessions. It says how much danger goes with a defender in each place, holding the ball, the chance at that moment and the attackers fixed. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. A run is worth the difference between where it starts and where it ends.
 
-## What we found
+**The run** is three seconds towards home at 5 m/s, judged when the ball is lost, with only what the player could know then.
 
-The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan.md), then ran the test once on ten others.
+Details, and the ideas I threw away: [docs/method.md](docs/method.md).
+
+## What I found
+
+I learned the map on ten matches, [wrote down the rules](docs/analysis-plan.md), then tested it once on ten others.
 
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **One man's price is about the right size.** Each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4), with the ball and everybody else held fixed. Most of that is whether he is behind the ball. *Checked afterwards.*
-3. **Distance sets the run, worth hardly does.** Players run harder when they are far from home (10 of 10). Among men 12 m or more away, the one who matters most came 4.4 m closer, the rest 4.5 m.
-4. **On the map, level with the ball is what counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. Only one in four is back to where it was lost three seconds later. *Checked afterwards.*
+2. **One man's price is about the right size.** Each 1% went with 0.9% more danger while he was away (range 0.4 to 1.4). Most of that is whether he is behind the ball.
+3. **Distance sets the run. Worth hardly does.** The farther from home, the harder they run (10 of 10). But among men 12 m or more away, the one who mattered most came 4.4 m closer, the rest 4.5 m.
+4. **On the map, level with the ball counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball. Once he is behind it, next to nothing. Only one in four is back to where the ball was lost after three seconds.
 
-Planned: 1 and the first half of 3. The rest came afterwards, on the same matches.
+The first, and the distance part of the third, were planned. I checked the rest afterwards, on the same matches. Trust it a little less.
 
-## What did not work
+## What didn't work
 
-- As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. It adds who and where.
-- A simple rule usually names another man: the best one we tried agrees with the map in 40% of losses. We cannot prove that the map's man is the better choice.
-- Speed has a slight link with worth, the wrong way round. That prediction failed.
-- The runs themselves do not confirm finding 4: without the map, in 20 matches, men getting back in line did not go with less danger. In the planned test, a man's extra effort did not either.
+- The map reads danger no better than simple pitch control, or a count of the men behind the ball. It does give you a name and a place.
+- The best simple rule I tried picks the same man in 40% of losses. I can't prove that the map's man is the better choice.
+- I expected no link between speed and worth. There is a slight one, the wrong way round.
+- I also looked at the runs without the map, in all 20 matches. Men getting back in line did not go with less danger. In the planned test, a man's extra effort didn't either.
 
-All numbers, including the failed ones: [docs/results.md](docs/results.md).
+All numbers, good and bad: [docs/results.md](docs/results.md).
 
-## What it cannot tell you
+## Before you trust it
 
-It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. More than a third of the positions are estimates. One league, 20 matches: a number is a reason to look at the clip.
+It doesn't know your plan. Maybe your striker was told to stay up. It shows which positions went with less danger, not that a run would have stopped the attack. Even in good order, players are about 9 m from home. More than a third of the positions are estimates. One league, 20 matches. So a number is a reason to open the clip.
 
 ## Use it in your own code
 
-The map takes plain positions, in metres, with the own goal at x = -52.5:
+Positions in metres, own goal at x = -52.5:
 
 ```python
 from othernine import ValueMap
@@ -96,8 +99,8 @@ write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]
 
 ## Close to this work
 
-Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). Links: [docs/method.md](docs/method.md).
+The value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Running back after a loss: Gregory et al. (2024), Bauer & Anzer (2021). Links: [docs/method.md](docs/method.md).
 
 ## Data and licence
 
-Only [SkillCorner Open Data](https://github.com/SkillCorner/opendata) (A-League 2024/25, 20 matches, MIT), fetched from its source at a fixed revision. No data is stored here. Code: [MIT](LICENSE.md).
+Only [SkillCorner Open Data](https://github.com/SkillCorner/opendata) (A-League 2024/25, 20 matches, MIT), fetched at a fixed revision, never stored here. Code: [MIT](LICENSE.md).
