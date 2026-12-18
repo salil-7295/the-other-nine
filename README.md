@@ -10,12 +10,20 @@
 
 ## Try it
 
-Python 3.10 or newer.
+Python 3.10 or newer, clean environment:
 
 ```bash
+python -m venv env && source env/bin/activate    # Windows: env\Scripts\activate
 pip install git+https://github.com/salil-7295/the-other-nine
 othernine demo --open              # an invented match, downloads nothing
 othernine review 1996436 --open    # a real one, fetches 90 MB once
+```
+
+Reproduce the results:
+
+```bash
+othernine check    # every published number (fetches 900 MB once, then about two minutes)
+othernine fit      # learns the map again from its ten matches
 ```
 
 ## Why
@@ -37,7 +45,7 @@ Set pieces and kick-offs are left out. Players the camera did not see are marked
 2. **Worth.** A map, learned from real possessions, gives each defender a number for where he stands: how much danger goes with a man there. Danger is the best scoring chance (SkillCorner's EPV) in the next eight seconds. The ball, its speed, the chance at that moment and all ten attackers are held fixed. A run is worth the difference between its end and its start.
 3. **The run on offer.** When the ball is lost, we price a firm run home for three seconds (5 m/s), with only what the player could know then.
 
-Details, and what we tried and dropped: [docs/method.md](docs/method.md).
+Details and dropped ideas: [docs/method.md](docs/method.md).
 
 ## What we found
 
@@ -55,14 +63,14 @@ The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan
 ## What did not work
 
 - As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. Most of a man's price *is* whether he is behind the ball. What the map adds is who and where.
-- Speed has a slight link with worth, the wrong way round, so that part of our prediction failed.
+- Speed has a slight link with worth, the wrong way round, so that prediction failed.
 - We could not show that a man's extra effort lowers the danger that follows.
 
-All numbers, including the failed ones: [docs/results.md](docs/results.md). Recompute them with `othernine check`.
+All numbers, including the failed ones: [docs/results.md](docs/results.md).
 
 ## What it cannot tell you
 
-It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. About a third of the positions are estimates. It is one league and 20 matches, so treat a number as a reason to look at the clip.
+It does not know your plan: a striker who stays up may be told to. It shows which positions went with less danger, not that a run would have stopped the attack. Home is an area: even in good order, players are about 9 m from it. About a third of the positions are estimates. One league, 20 matches: treat a number as a reason to look at the clip.
 
 ## Use it in your own code
 
@@ -84,11 +92,9 @@ from othernine.review import write_review
 write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]), "review.html")
 ```
 
-`othernine fit` learns a map from your own matches.
-
 ## Close to this work
 
-Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). We price the run of every man who does not press. Links in [docs/method.md](docs/method.md).
+Value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Runs back after a loss: Gregory et al. (2024), Bauer & Anzer (2021), and in this competition `recovery-clock` (could he have been back in time?) and `first-rule` (press or protect?). We price the run of every man who does not press. Links: [docs/method.md](docs/method.md).
 
 ## Data and licence
 

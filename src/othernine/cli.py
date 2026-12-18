@@ -8,6 +8,8 @@ import sys
 import webbrowser
 from pathlib import Path
 
+import numpy as np
+
 from . import __version__
 from .io import FIT_MATCHES, TEST_MATCHES, DataError, load_match, open_matches
 
@@ -59,11 +61,12 @@ def _fit(args) -> None:
     from .valuemap import ValueMap
     ids = args.match or list(FIT_MATCHES)
     data = stack([match_possessions(load_match(m)) for m in ids]).rows
-    info = {"matches": ids, "possessions": int(data.log_danger.size),
+    known = int(np.isfinite(data.log_danger).sum())     # a few have no chance value to learn from
+    info = {"matches": ids, "possessions": known,
             "outcome": "log of the highest EPV the opponent reaches in the next 8 s",
             "unit": "log danger per defender"}
     ValueMap.fit(data, info=info).save(args.out or "valuemap.json")
-    print(f"learned from {len(data)} possessions in {len(ids)} matches: "
+    print(f"learned from {known} possessions in {len(ids)} matches: "
           f"{args.out or 'valuemap.json'}")
 
 

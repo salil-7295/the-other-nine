@@ -11,7 +11,7 @@ log danger = f(ball position, ball speed, EPV now, EPV now squared)
 ```
 
 - **Where he stands** is measured from the ball: metres along the line from the ball to the own goal, and metres across it towards the middle of the pitch. Left and right share one map.
-- **g and h** are smooth surfaces: 132 bell-shaped bumps, 8 m wide and 8 m apart. Their weights are learned by ridge regression (penalty 3,000), together with the ball and EPV part, on 8,181 possessions from ten matches.
+- **g and h** are smooth surfaces: 132 bell-shaped bumps, 8 m wide and 8 m apart. Their weights are learned by ridge regression (penalty 3,000), together with the ball and EPV part, on 8,148 possessions from ten matches.
 - Because danger is on the log scale, a difference of 0.05 is about 5% less danger. A 4.0% chance becomes 3.8%.
 - **Silence.** Where the fitting data almost never had a defender (the rarest 5% of places), the map gives no number.
 - **Range.** The map is learned ten more times, each time without one match. The range shown next to a number says how far it moves (jackknife, t with 9 degrees of freedom).
