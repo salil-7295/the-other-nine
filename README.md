@@ -2,7 +2,7 @@
 
 **"Everybody back!" Every coach has shouted it. But whose run did you really need, and did he make it?**
 
-After a loss, one or two players press. The other nine should get home, but their runs are not worth the same. A coach with five minutes needs a name and a clip, not a shout.
+When I watch La Liga or the Premier League, the camera follows the man chasing the ball. I look at the other nine. Some of their runs seem vital, some don't. I work in analytics and I love football, so I wanted to find out which, and give a coach a name and a clip instead of a shout.
 
 `othernine` puts a price on every one of those runs and turns a match into one HTML page that works offline.
 
@@ -97,9 +97,9 @@ from othernine.review import write_review
 write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]), "review.html")
 ```
 
-## Close to this work
+## References
 
-The value of a defender's position: Llana et al. (2022), Umemoto & Fujii (2023), DEFCON (Kim et al., 2025). Running back after a loss: Gregory et al. (2024), Bauer & Anzer (2021). Links: [docs/method.md](docs/method.md).
+The value of a defender's position: [Umemoto & Fujii (2023)](https://blogarchive.statsbomb.com/uploads/2023/10/Evaluation-of-Team-Defense-Positioning-by-Computing-Counterfactuals-Using-StatsBomb-360-Data.pdf), [Kim et al. (2025)](https://arxiv.org/abs/2512.10355). The value of a run: [Llana et al. (2022)](https://arxiv.org/abs/2204.02313), [Gregory et al. (2024)](https://doi.org/10.1371/journal.pone.0308749). Pressing after a loss: [Bauer & Anzer (2021)](https://link.springer.com/article/10.1007/s10618-021-00763-7). More: [docs/method.md](docs/method.md).
 
 ## Data and licence
 
