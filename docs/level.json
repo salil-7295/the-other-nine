@@ -2,10 +2,10 @@
  "losses": 1316,
  "looks": {
   "Five metres back by a man ahead of the ball": {
-   "mean": 0.9619971412264681,
-   "low": -0.4475073451596827,
-   "high": 2.371501627612619,
-   "p": 0.16938038865126182,
+   "mean": 0.9619971412264678,
+   "low": -0.44750734515968293,
+   "high": 2.3715016276126186,
+   "p": 0.16938038865126193,
    "positive": 12,
    "matches": 20,
    "confirmed": false,
@@ -63,7 +63,7 @@
     -1.4299
    ]
   },
-  "One more man level with the ball": {
+  "One more man back to where the ball was lost": {
    "mean": 1.5791247725036832,
    "low": -2.2295470515767137,
    "high": 5.387796596584081,

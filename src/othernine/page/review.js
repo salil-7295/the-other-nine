@@ -22,7 +22,7 @@
     all: false,
   };
   const SHORT = 8,
-    { STAYED, SEEN, closer, did, rivals, esc } = Engine;
+    { STAYED, closer, did, rivals, esc } = Engine;
   const pct = v => (Math.abs(v) < 0.05 ? "0" : v.toFixed(1)) + "%";
   const full = w => (w >= 0 ? 100 * (1 - Math.exp(-w / 100)) : 100 * (Math.exp(-w / 100) - 1)); // per cent less (or more) danger for a sum of runs
   const THIRD = { attacking: "in the attacking third", middle: "in midfield", own: "in their own third" };
@@ -32,7 +32,9 @@
   const label = (tm, r) => `${player(tm, r).name}`;
   const last = m => (m.ball.length / 2 - 1 - m.t0) / FPS;
   const keyOf = m => m.nine[m.key],
-    seen = m => keyOf(m).on_camera >= SEEN;
+    seen = m => Engine.onCamera(keyOf(m)),
+    far = m => keyOf(m).home_then > 25, // probably changed places with a team-mate
+    rank = m => (!seen(m) ? 2 : far(m) ? 1 : 0); // which clips to look at first
 
   // -- positions ---------------------------------------------------------------------------
   const at = (m, xy, t) => {
@@ -237,7 +239,7 @@
     m.goal ? '<span class="tag">goal</span>' : m.shot ? '<span class="tag">shot</span>' : "";
   const state = m => {
     const [a, b] = m.score.split("-").map(Number);
-    return m.score ? `, ${a}\u2013${b} ${a > b ? "up" : a < b ? "down" : "level"}` : "";
+    return m.score ? `, ${a}\u2013${b} ${a > b ? "up" : a < b ? "down" : "all square"}` : "";
   };
   const share = (v, n) => `${Math.round((100 * v) / Math.max(n, 1))}%`;
   const answer = () => {
@@ -258,16 +260,13 @@
       fk = keyOf(f),
       others = team().all_losses - n.losses - team().set_pieces;
     el.innerHTML =
-      (n.ahead
-        ? `<p class="big">In ${n.losses} losses, players were caught ahead of the ball ${times(n.ahead)}. <b>They got level ${times(n.level)}</b>.</p>` +
-          `<p class="small">That is ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} Level: back to where the ball was lost, within three seconds. Men who went to press are not counted.</p>` +
-          `<p class="small"><b>Why level?</b> On our map, five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. A check of the runs themselves, without the map, did not confirm it. So it is a reason to look at the clip, not a rule. `
-        : `<p class="big">In ${n.losses} losses, nobody was caught ahead of the ball.</p><p class="small">`) +
+      `<p class="big">After ${n.losses} losses, the player whose run home was worth most <b>came back ${times(n.came)}</b> and <b>did not come ${times(n.stayed)}</b>.</p>` +
+      `<p class="small">Came back: at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""} ` +
       `<button type="button" id="first">Start with ${f.clock}, ${esc(label(team(), fk))}</button></p>` +
-      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far the player whose run was worth most was from home, on average: when the ball was lost, and three seconds later.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
-      `<div><b>Came back ${times(n.came)}, did not come ${times(n.stayed)}</b><span>Came back: at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""}</span></div>` +
+      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far that player was from home, on average: when the ball was lost, and three seconds later.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
+      `<div><b>${n.ahead ? `${n.level} of ${n.ahead} got back in line` : "Nobody caught ahead of the ball"}</b><span>${n.ahead ? `Men caught ahead of the ball who, three seconds later, were back to where it was lost: ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} ` : ""}On our map these metres count most. The runs themselves did not prove it, so check the clip.</span></div>` +
       `<div><b>${blind ? `${n.losses} losses reviewed` : `${n.shots} shot${n.shots === 1 ? "" : "s"} against${n.goals ? `, ${n.goals} goal${n.goals === 1 ? "" : "s"}` : ""}`}</b><span>${blind ? "Tracking data does not say which attacks ended in a shot." : `from the same attack, within 15 seconds of the loss.${y ? ` Usual: ${(y.shots * n.losses).toFixed(0)} from this many losses.` : ""}`} Not in this review: ${team().set_pieces} losses within 15 seconds of a set piece or kick-off, and ${others} that were over within three seconds or had too few players to compare.</span></div></div>` +
-      `<p class="proof"><b>Worth 5%</b> means that with a man there, such moments went with about 5% less danger: a 4.0% chance of a goal becomes 3.8%. <b>Can you trust it?</b> The prices come from ten matches. In ten others, every 1% of price went with 0.9% more danger while the man was away (range 0.4 to 1.4%). Most of that is whether he is behind the ball. It is a link, not proof that his run would have stopped the attack.</p>` +
+      `<p class="proof"><b>Worth 5%</b> means that with the man there, and not where he was, such moments went with about 5% less danger: a 4.0% chance of a goal becomes 3.8%. <b>Can you trust it?</b> The prices come from ten matches. In ten others, every 1% of price went with 0.9% more danger while the man was away (range 0.4 to 1.4%). Most of that is whether he is behind the ball. It is a link, not proof that his run would have stopped the attack.</p>` +
       (blind
         ? `<p class="note">${blind === "guessed" ? "Made from tracking data alone, so the losses were guessed from the positions. In our check about half of them were losses in the event data too. Look at the clip before you use a number." : "Made from tracking data and your own list of losses."}</p>`
         : "") +
@@ -284,8 +283,7 @@
       $("caption").scrollIntoView({ block: "center" });
     };
   };
-  const went = k =>
-    `He was ${k.home_then.toFixed(0)} m from home, then ${k.home_after.toFixed(0)} m${k.ahead ? (k.level ? ", and level with the ball" : closer(k) >= Engine.CAME ? ", but not yet level with the ball" : ", and not level with the ball") : ""}.`;
+  const went = k => `He was ${k.home_then.toFixed(0)} m from home, then ${k.home_after.toFixed(0)} m.`;
   const pair = () => {
     const two = team().pair;
     $("pair").hidden = !two;
@@ -325,7 +323,7 @@
         danger: m => -(m.danger ?? -1) - 100 * m.shot - 100 * m.goal,
         time: clockOf,
       }[S.order];
-    return chosen().sort((a, b) => (S.order === "time" ? 0 : seen(M[b]) - seen(M[a])) || by(M[a]) - by(M[b]));
+    return chosen().sort((a, b) => (S.order === "time" ? 0 : rank(M[a]) - rank(M[b])) || by(M[a]) - by(M[b]));
   };
   const listed = () => {
     const s = sorted();
@@ -334,16 +332,16 @@
   const list = () => {
     const rows = listed(),
       all = chosen().length;
-    let split = S.order === "time";
+    let group = 0;
     $("list").innerHTML = rows
       .map(i => {
         const m = team().moments[i],
           k = keyOf(m),
-          sep = !split && !seen(m);
-        if (sep) split = true;
+          sep = S.order !== "time" && rank(m) > group;
+        if (sep) group = rank(m);
         return (
-          (sep ? `<li class="sep">The camera did not see these players. Check the video first.</li>` : "") +
-          `<li><button type="button" data-i="${i}" aria-current="${i === S.i}"><span class="t">${m.clock}</span><span class="who-is">${esc(label(team(), k))}${tags(m)}</span><span class="what">worth ${pct(k.offered)}; ${k.home_then.toFixed(0)} m from home, ${did(k)}${k.ahead ? (k.level ? ", got level" : ", not level") : ""}</span></button></li>`
+          (sep ? `<li class="sep">${group === 2 ? "The camera did not see these players when the ball was lost, or three seconds later." : "More than 25 m from home: perhaps he had changed places with a team-mate."} Check the video first.</li>` : "") +
+          `<li><button type="button" data-i="${i}" aria-current="${i === S.i}"><span class="t">${m.clock}</span><span class="who-is">${esc(label(team(), k))}${tags(m)}</span><span class="what">worth ${pct(k.offered)}; ${k.home_then.toFixed(0)} m from home, ${did(k)}</span></button></li>`
         );
       })
       .join("");
@@ -483,11 +481,11 @@
       lost = ballAt(m, 0);
     if (!r.priced || r.pressed || !lost) return "";
     const end = [r.target[0] / 10, r.target[1] / 10],
-      far = end[0] - lost[0];
-    const where = v => (Math.abs(v) < 0.5 ? "level with the ball" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"} the ball`);
+      after = end[0] - lost[0];
+    const where = v => (Math.abs(v) < 0.5 ? "in line with" : `${Math.abs(v).toFixed(0)} m ${v > 0 ? "ahead of" : "behind"}`);
     const near = r === keyOf(m) ? rivals(m) : [];
     return (
-      `<p class="why"><b>Why ${pct(Math.max(r.offered, 0))} for ${esc(label(tm, r))}?</b> He was ${where(r.past)} and ${r.home_then.toFixed(0)} m from home. Three seconds towards home would put him ${where(far)}. ${r.offered < 0.05 ? "On the map that step changes nothing, or costs a little." : "The price is that step on the map."}</p>` +
+      `<p class="why"><b>Why ${pct(Math.max(r.offered, 0))} for ${esc(label(tm, r))}?</b> When the ball was lost he was ${where(r.past)} it and ${r.home_then.toFixed(0)} m from home. Three seconds towards home would put him ${where(after)} that spot. ${r.offered < 0.05 ? "On the map that step changes nothing, or costs a little." : "The price is that step on the map."}</p>` +
       (near.length
         ? `<p class="why"><b>Close call:</b> ${near.slice(0, 2).map(q => `${esc(label(tm, q))} (${pct(q.offered)})`).join(" and ")} ${near.length > 1 ? "were" : "was"} worth nearly as much. Look at ${near.length > 1 ? "them all" : "both"}.</p>`
         : "")
@@ -574,14 +572,8 @@
       return;
     }
     const now = at(m, k.xy, S.t),
-      h = [k.home[0] / 10, k.home[1] / 10],
-      free = m.nine.filter(r => !r.pressed && r.priced),
-      w = Engine.worth(
-        MAP,
-        free.map(r => [at(m, r.xy, 0), at(m, r.xy, t)]).filter(q => q[0] && q[1]),
-        lost,
-      );
-    el.innerHTML = `${name} is ${now ? Math.hypot(now[0] - h[0], now[1] - h[1]).toFixed(0) : "?"} m from home. It was ${k.home_then.toFixed(0)} m when the ball was lost. ${S.t < SECONDS ? "So far" : "In those three seconds"} the runs of all the others together made their positions <b>${pct(full(w.mean))} ${w.mean >= 0 ? "better" : "worse"}</b> than at the loss. <span style="color:#b93d18;font-weight:650">Orange</span> lines helped, <span style="color:${COOL};font-weight:650">blue</span> ones did not.`;
+      h = [k.home[0] / 10, k.home[1] / 10];
+    el.innerHTML = `${name} is ${now ? Math.hypot(now[0] - h[0], now[1] - h[1]).toFixed(0) : "?"} m from home. It was ${k.home_then.toFixed(0)} m when the ball was lost. Lines show the runs of the first three seconds: <span style="color:#b93d18;font-weight:650">orange</span> ones helped, <span style="color:${COOL};font-weight:650">blue</span> ones did not.`;
   };
 
   // -- moving it ---------------------------------------------------------------------------
@@ -827,5 +819,6 @@
   const deep = location.hash.match(/^#(\d+)\.(\d+)$/),
     k = deep ? Math.min(+deep[1], D.teams.length) - 1 : 0;
   choose(k, deep && D.teams[k].moments[+deep[2] - 1] ? +deep[2] - 1 : undefined);
+  if (deep) document.querySelector(".desk").scrollIntoView();
   if (typeof window !== "undefined") window.othernine = { sheet, timeline };
 })();

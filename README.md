@@ -6,7 +6,7 @@
 
 ![A real review: the same player, two similar chances to run home](docs/figures/review.png)
 
-*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he came and got level with the ball, once he stayed.*
+*Auckland FC v Macarthur FC. Same player, a similar run on offer. Once he got from 15 m to 6 m from home in three seconds, once from 14 m to 13 m.*
 
 ## Try it
 
@@ -32,7 +32,6 @@ After a loss, reviews look at the presser. The others hear "track back!". A coac
 
 ## What you get
 
-- **Who got level.** How many men were caught ahead of the ball, and how many were level with it three seconds later.
 - **Who was needed** in every loss, why, and what he did. Close calls are marked.
 - **Two clips to show.** A similar run was on offer: one man went, one did not. The same man twice, if the match has such a pair.
 - **Every loss on one chart,** with a replay. Move a player and see what changes.
@@ -57,16 +56,16 @@ The map was learned on ten matches. We [wrote down the rules](docs/analysis-plan
 1. **The map reads danger in matches it never saw** (8 of 10).
 2. **One man's price is about the right size.** Each 1% of price went with 0.9% more danger while he was away (range 0.4 to 1.4), with the ball and everybody else held fixed. *Checked afterwards.*
 3. **Distance sets the run, worth does not.** Players come back harder when they are far from home (10 of 10). Among men equally far out, the one who matters most came 4.4 m, the rest 4.5 m.
-4. **On the map, level with the ball is what counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. Only one in four is level three seconds later. *Checked afterwards.*
+4. **On the map, level with the ball is what counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball, and next to nothing once he is behind it. Only one in four is back to where it was lost three seconds later. *Checked afterwards.*
 
-1 and the first half of 3 were the planned test. The rest was looked at afterwards, on the same matches.
+Planned: 1 and the first half of 3. The rest came afterwards, on the same matches.
 
 ## What did not work
 
 - As a danger meter, the map did **not** beat a simple pitch-control model or a count of the men behind the ball. What it adds is who and where.
-- A simple rule is close, not the same. The best one we tried names the map's man in 40% of losses. That is a different choice, not proof of a better one.
+- A simple rule is close, not the same. The best one we tried names the map's man in 40% of losses. A different choice, not proof of a better one.
 - Speed has a slight link with worth, the wrong way round, so that prediction failed.
-- The runs themselves do not confirm finding 4. Without the map, in 20 matches, men getting back level did not go with less danger. Nor did a man's extra effort.
+- The runs themselves do not confirm finding 4: without the map, in 20 matches, men getting back in line did not go with less danger. Nor did a man's extra effort.
 
 All numbers, including the failed ones: [docs/results.md](docs/results.md).
 
@@ -85,12 +84,13 @@ value_map = ValueMap.load()
 value_map.worth([20, 5], [6, 3], ball=[10, 12])     # 4.2: about 4% less danger
 ```
 
-Tracking from another provider comes in through [kloppy](https://kloppy.pysport.org), with your own list of losses (experimental):
+Other tracking data comes in through [kloppy](https://kloppy.pysport.org), with your own list of losses (experimental):
 
 ```python
-from othernine.adapters import from_kloppy
+from othernine.adapters import from_kloppy      # pip install kloppy
 from othernine.review import write_review
 
+# dataset: your match, loaded with kloppy
 write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]), "review.html")
 ```
 

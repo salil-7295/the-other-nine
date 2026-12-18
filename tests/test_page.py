@@ -88,7 +88,7 @@ def test_clips_for_a_video_tool(data):
     man = came["nine"][came["key"]]
     team["name"], team["players"][man["p"]]["name"] = "A & B", "=O'Neil <\"9\">\x07"
     came.update(period=2, seconds=2800)
-    man.update(on_camera=1, home_then=16, home_after=4)
+    man.update(on_camera=1, ends_seen=True, home_then=16, home_after=4)
     missed["nine"][missed["key"]]["on_camera"] = 0
     script = ("const E=require(process.argv[1]),D=JSON.parse(require('fs').readFileSync(0,'utf8')),"
               "[a,b]=D.moments,c=[E.clip(a,D,3600),E.clip(b,D,0)];console.log(JSON.stringify("

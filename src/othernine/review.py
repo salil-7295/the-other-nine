@@ -82,6 +82,7 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
             "p": squad[int(p)], "xy": _decimetres(pos[:, p]),
             "seen": "".join("1" if s else "0" for s in seen[frames, p]),
             "on_camera": round(float(seen[window, p].mean()), 2),
+            "ends_seen": bool(seen[f0, p] and seen[f0 + int(SECONDS * FPS), p]),
             "pressed": bool(runs.pressed[q]), "priced": bool(runs.priced[q]),
             "offered": round(float(runs.offered[q]), 2) if has_home else None,
             "offered_se": round(float(runs.offered_se[q]), 2) if has_home else None,
@@ -150,8 +151,7 @@ def _pair(moments: list[dict]) -> list[int] | None:
     for i, m in enumerate(moments):
         k = m["nine"][m["key"]]
         sure = k["offered"] > 2 * (k["offered_se"] or 0) and k["offered"] >= 2
-        there = all(k["seen"][m["t0"] + round(s * FPS / STEP)] == "1" for s in (0, SECONDS))
-        if not sure or not there or k["on_camera"] < 0.7 or k["home_then"] < 8:
+        if not sure or not k["ends_seen"] or k["on_camera"] < 0.7 or k["home_then"] < 8:
             continue
         made = _closer(k) / min(k["home_then"], HOME_SPEED * SECONDS)
         (went if made >= 0.4 else stayed if made <= 0.12 else []).append((i, k))

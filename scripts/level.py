@@ -18,7 +18,7 @@ from othernine.runs import SECONDS
 
 LOOKS = {"Five metres back by a man ahead of the ball": (1, 2),
          "Five metres back by a man behind the ball": (2, 1),
-         "One more man level with the ball": (3, 2)}         # column, the other run held fixed
+         "One more man back to where the ball was lost": (3, 2)}         # column, the other run held fixed
 
 
 def one_match(match_id: int) -> list[list]:

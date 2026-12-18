@@ -85,9 +85,9 @@ On the map, five metres back matter for a man ahead of the ball and hardly for a
 |---|---|---|---|
 {level_rows}
 
-- **Not confirmed.** The runs do not show that getting level lowers the danger.
+- **Not confirmed.** The runs do not show that getting back in line lowers the danger.
 - One reason could be that men run back hardest when the danger is already growing. This check cannot separate the two.
-- So "get level" is what the map says about positions. It is not a proven effect of running.
+- So finding 4 is what the map says about positions. It is not a proven effect of running.
 
 ### Would a simple rule name the same man?
 
