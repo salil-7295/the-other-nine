@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from .io import FPS, Match, load_match
 from .losses import find_losses, to_review
@@ -22,7 +24,7 @@ CAME_M, STAYED_M = 5.0, 1.0      # "came back": 5 m or more closer to home; "did
 FEWEST = 5                       # a loss with fewer players to compare is not shown
 
 
-def _decimetres(xy: np.ndarray) -> list:
+def _decimetres(xy: np.ndarray) -> list[int | None]:
     """[x0, y0, x1, y1, ...] in whole decimetres; None where the player or ball is missing."""
     flat = np.round(np.asarray(xy, float).ravel() * 10)
     return [None if np.isnan(v) else int(v) for v in flat]
@@ -44,7 +46,7 @@ def _clock(clock: str, period: int) -> str:
     return f"{seconds // 60:02d}:{seconds % 60:02d}{stoppage}"
 
 
-def _outcome(loss, events: bool = True) -> str:
+def _outcome(loss: Any, events: bool = True) -> str:
     if loss.goal or np.isfinite(loss.shot_s):
         return f"{'Goal' if loss.goal else 'Shot'} after {loss.shot_s:.0f} s"
     if np.isfinite(loss.won_back_s):
@@ -54,7 +56,8 @@ def _outcome(loss, events: bool = True) -> str:
     return "They kept it for 10 s" + (", no shot" if events else "")
 
 
-def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: dict) -> dict | None:
+def _moment(match: Match, loss: Any, spots: UsualSpots, value_map: ValueMap,
+            squad: dict[int, int]) -> dict[str, Any] | None:
     runs = loss_runs(match, loss, spots, value_map)
     if runs is None or (runs.priced & ~runs.pressed).sum() < FEWEST:
         return None
@@ -109,7 +112,8 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
         "seconds": round(_seconds(loss.clock), 1), "score": loss.score,
         "third": "attacking" if loss.x > 17.5 else "own" if loss.x < -17.5 else "middle",
         "lost_by": {"n": int(match.player_number[lost_by]), "name": str(match.player_name[lost_by])},
-        "outcome": _outcome(loss, not match.meta.get("tracking_only")), "shot": bool(np.isfinite(loss.shot_s)), "goal": bool(loss.goal),
+        "outcome": _outcome(loss, not match.meta.get("tracking_only")),
+        "shot": bool(np.isfinite(loss.shot_s)), "goal": bool(loss.goal),
         "ahead": int(ahead.sum()), "level": int(level.sum()),
         "danger": None if np.isnan(loss.danger) else round(100 * float(loss.danger), 1),
         "window": round(float(loss.window_s), 1), "t0": int((f0 - first) // STEP),
@@ -119,15 +123,16 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
                      "xy": _decimetres(pos[:, p])} for p in keepers],
         "carries": [[round((int(a) - f0) / FPS, 1), round((int(b) - f0) / FPS, 1),
                      them.index(index[int(i)])]
-                    for a, b, i in zip(on_ball.frame_start, on_ball.frame_end, on_ball.player_id)
+                    for a, b, i in zip(on_ball.frame_start, on_ball.frame_end, on_ball.player_id,
+                                       strict=True)
                     if index.get(int(i)) in them]}
 
 
-def _closer(k: dict) -> float:
-    return k["home_then"] - k["home_after"]
+def _closer(k: dict[str, Any]) -> float:
+    return float(k["home_then"] - k["home_after"])
 
 
-def team_numbers(moments: list[dict], roles: list[str]) -> dict:
+def team_numbers(moments: list[dict[str, Any]], roles: list[str]) -> dict[str, Any]:
     """The few numbers shown at the top, for one team in one match."""
     keys = [m["nine"][m["key"]] for m in moments]
     if not keys:
@@ -142,12 +147,13 @@ def team_numbers(moments: list[dict], roles: list[str]) -> dict:
             "shots": sum(m["shot"] for m in moments), "goals": sum(m["goal"] for m in moments)}
 
 
-def _pair(moments: list[dict]) -> list[int] | None:
+def _pair(moments: list[dict[str, Any]]) -> list[int] | None:
     """Two losses with a similar run on offer (within 1.5% and 5 m): one man went, one did not.
 
     The camera must have seen both men, at the loss and three seconds later: these are the two clips
     somebody will show to a player. The same man twice if possible. None if there is no such pair."""
-    went, stayed = [], []
+    went: list[tuple[int, dict[str, Any]]] = []
+    stayed: list[tuple[int, dict[str, Any]]] = []
     for i, m in enumerate(moments):
         k = m["nine"][m["key"]]
         sure = k["offered"] > 2 * (k["offered_se"] or 0) and k["offered"] >= 2
@@ -164,13 +170,15 @@ def _pair(moments: list[dict]) -> list[int] | None:
     return list(min(best)[1:]) if best else None
 
 
-def review_data(match: Match, value_map: ValueMap | None = None, losses=None) -> dict:
+def review_data(match: Match, value_map: ValueMap | None = None,
+                losses: pd.DataFrame | None = None) -> dict[str, Any]:
     """Everything the page shows, as plain lists and numbers."""
     value_map = value_map or ValueMap.load()
     losses = find_losses(match) if losses is None else losses
     teams = []
     for t in match.teams:
-        spots, squad, moments = usual_spots(match, t), {}, []
+        spots, moments = usual_spots(match, t), []
+        squad: dict[int, int] = {}              # player of the match -> his place in the page's list
         mine = losses[losses.team_id == t]
         for loss in to_review(mine).itertuples():
             moment = _moment(match, loss, spots, value_map, squad)
@@ -210,7 +218,7 @@ def review_data(match: Match, value_map: ValueMap | None = None, losses=None) ->
         "teams": teams}
 
 
-def render(data: dict) -> str:
+def render(data: dict[str, Any]) -> str:
     """The page with the data, the script and the style inside it."""
     part = {name: (PAGE / name).read_text(encoding="utf-8")
             for name in ("review.html", "review.css", "engine.js", "review.js")}
@@ -223,6 +231,7 @@ def render(data: dict) -> str:
 
 def write_review(match: Match | int, out: str | Path | None = None,
                  value_map: ValueMap | None = None) -> Path:
+    """Write the review of a match (or of a SkillCorner Open Data match id) to one HTML file."""
     match = load_match(match) if not isinstance(match, Match) else match
     path = Path(out or f"review-{match.match_id}.html")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -230,10 +239,14 @@ def write_review(match: Match | int, out: str | Path | None = None,
     return path
 
 
-def typical_numbers(teams: list[dict]) -> dict:
+def typical_numbers(teams: list[dict[str, Any]]) -> dict[str, Any]:
     """The same numbers over many matches, shown next to each team's own."""
     rows = [t["numbers"] for t in teams if t["numbers"]["losses"]]
-    n, add = sum(r["losses"] for r in rows), lambda k: sum(r[k] for r in rows)
+    n = sum(r["losses"] for r in rows)
+
+    def add(k: str) -> float:
+        return float(sum(r[k] for r in rows))
+
     return {"matches": len(teams) // 2, "losses": n,
             **{k: round(add(k) / n, 3) for k in ("upfield", "came", "stayed", "ahead", "shots")},
             "level": round(add("level") / add("ahead"), 3),

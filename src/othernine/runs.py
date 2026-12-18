@@ -7,6 +7,7 @@ at that moment.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -55,7 +56,7 @@ def price_runs(value_map: ValueMap, path: np.ndarray, ball: np.ndarray, home: np
     reach = np.minimum(distance, HOME_SPEED * seconds)
     target = start + way * (reach / np.maximum(distance, 1e-6))[:, None]
 
-    def worth(a, b):
+    def worth(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return (value_map.worth(a[None], b[None], ball)[0],
                 value_map.worth_error(a[None], b[None], ball)[0])
 
@@ -68,7 +69,7 @@ def price_runs(value_map: ValueMap, path: np.ndarray, ball: np.ndarray, home: np
                 np.nansum(step, axis=0), known, pressed)
 
 
-def loss_runs(match: Match, loss, spots: UsualSpots, value_map: ValueMap,
+def loss_runs(match: Match, loss: Any, spots: UsualSpots, value_map: ValueMap,
               seconds: float = SECONDS) -> Runs | None:
     """`price_runs` for one row of `find_losses`; None if it ended before `seconds`."""
     f0, f1 = int(loss.frame), int(loss.frame) + int(round(seconds * FPS))

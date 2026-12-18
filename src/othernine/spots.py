@@ -19,12 +19,15 @@ MIN_FRAMES = 300        # 30 s of organised defending before a player gets a usu
 
 
 def ball_terms(ball: np.ndarray) -> np.ndarray:
+    """(N, 2) ball positions -> (N, 6): one, x, y, their squares and their product."""
     x, y = ball[:, 0] / HALF_LENGTH, ball[:, 1] / HALF_WIDTH
     return np.column_stack([np.ones(len(ball)), x, y, x * x, y * y, x * y])
 
 
 @dataclass
 class UsualSpots:
+    """Where each outfield player of one team usually stands, as a function of the ball."""
+
     players: np.ndarray     # (Q,) indices into the match's players
     coef: np.ndarray        # (Q, 6, 2), NaN for a player with too little organised defending
     low: np.ndarray         # (2,) ball positions are clipped to what was seen: 1st percentile ...
@@ -32,7 +35,7 @@ class UsualSpots:
 
     @classmethod
     def fit(cls, ball: np.ndarray, positions: np.ndarray, players: np.ndarray | None = None,
-            step: int = 5) -> "UsualSpots":
+            step: int = 5) -> UsualSpots:
         """ball (F, 2) and positions (F, Q, 2), organised-defending frames only."""
         players = np.arange(positions.shape[1]) if players is None else np.asarray(players)
         enough = (~np.isnan(positions[..., 0])).sum(0) >= MIN_FRAMES
@@ -59,12 +62,13 @@ def organised_frames(match: Match, team_id: int) -> np.ndarray:
     ph = match.phases
     rows = ph[(ph.team_in_possession_id != team_id)
               & ph.team_out_of_possession_phase_type.isin(ORGANISED)]
-    for start, end in zip(rows.frame_start, rows.frame_end):
+    for start, end in zip(rows.frame_start, rows.frame_end, strict=True):
         mask[int(start):int(end) + 1] = True
     return mask
 
 
 def usual_spots(match: Match, team_id: int) -> UsualSpots:
+    """The usual spots of one team, learned from its own organised defending in this match."""
     players = match.outfield(team_id)
     ball = match.facing(team_id, match.ball)
     frames = np.flatnonzero(organised_frames(match, team_id) & ~np.isnan(ball[:, 0]))

@@ -6,6 +6,8 @@ is real football data; the numbers on the page come from the real value map.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -29,22 +31,23 @@ def _shape(base: np.ndarray, ball: np.ndarray) -> np.ndarray:
 
 
 def demo_match(minutes: int = 24, seed: int = 7) -> Match:
+    """An invented match of one half. The same seed always gives the same match."""
     rng = np.random.default_rng(seed)
     n = minutes * 60 * FPS
-    half = n // 2
     pos, ball = np.zeros((n, 22, 2)), np.zeros((n, 2))
     direction = np.array([1.0, -1.0])                # home attacks +x throughout
     xy = np.vstack([_shape(DEFEND, np.zeros(2)), -_shape(DEFEND, np.zeros(2))])
     speed = np.zeros((22, 2))
-    events, phases = [], []
+    events: list[dict[str, Any]] = []
+    phases: list[dict[str, Any]] = []
     team, carrier, here, f = 0, 5, np.zeros(2), 0
     since_change, wait, effort = 0, np.zeros(22), np.full(22, 5.0)
 
-    def threat(p, t):
+    def threat(p: np.ndarray, t: int) -> float:
         goal = np.array([52.5 * direction[t], 0.0])
         return float(0.004 + 0.16 * np.exp(-np.linalg.norm(goal - p) / 13))
 
-    def step(target):
+    def step(target: np.ndarray) -> None:
         """Move everybody one frame towards where his team wants him."""
         nonlocal xy, speed, f, since_change
         for t in (0, 1):
@@ -62,7 +65,8 @@ def demo_match(minutes: int = 24, seed: int = 7) -> Match:
         f += 1
         since_change += 1
 
-    restart, block_from = "kick_off", 0
+    restart: str | None = "kick_off"
+    block_from = 0
     while f < n - 80:
         start, p0 = f, here.copy()
         ahead = np.array([direction[team] * rng.uniform(1, 5), rng.uniform(-3, 3)])
@@ -125,7 +129,7 @@ def demo_match(minutes: int = 24, seed: int = 7) -> Match:
             "away_team": {"id": AWAY, "short_name": "Away side"},
             "home_team_side": ["left_to_right", "left_to_right"]}
     frame = pd.DataFrame(events).sort_values("frame_start", ignore_index=True)
-    ids, teams, roles, names, numbers = (np.array(c) for c in zip(*players))
+    ids, teams, roles, names, numbers = (np.array(c) for c in zip(*players, strict=True))
     return Match(match_id=0, meta=meta, frame=np.arange(n), period=np.ones(n, int),
                  ball=ball[:n], pos=pos[:n], player_ids=ids, player_team=teams, player_role=roles,
                  player_name=names, player_number=numbers, seen=seen,

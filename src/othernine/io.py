@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -57,7 +58,7 @@ class Match:
     """
 
     match_id: int
-    meta: dict
+    meta: dict[str, Any]
     frame: np.ndarray          # (F,) int
     period: np.ndarray         # (F,) int, 0 outside a period
     ball: np.ndarray           # (F, 2)
@@ -74,23 +75,28 @@ class Match:
 
     @property
     def home_id(self) -> int:
+        """Team id of the home team."""
         return int(self.meta["home_team"]["id"])
 
     @property
     def away_id(self) -> int:
+        """Team id of the away team."""
         return int(self.meta["away_team"]["id"])
 
     @property
     def teams(self) -> tuple[int, int]:
+        """Both team ids, home first."""
         return self.home_id, self.away_id
 
     def opponent(self, team_id: int) -> int:
+        """Team id of the other team."""
         return self.away_id if int(team_id) == self.home_id else self.home_id
 
     def team_name(self, team_id: int) -> str:
+        """The team's short name."""
         for side in ("home_team", "away_team"):
             if int(self.meta[side]["id"]) == int(team_id):
-                return self.meta[side]["short_name"]
+                return str(self.meta[side]["short_name"])
         raise KeyError(team_id)
 
     def attack_sign(self, team_id: int, period: int) -> int:
@@ -111,7 +117,7 @@ class Match:
         return np.asarray(xy, float) * sign.reshape((len(sign),) + (1,) * (np.ndim(xy) - 1))
 
 
-def open_matches(folder: Path | None = None) -> list[dict]:
+def open_matches(folder: Path | None = None) -> list[dict[str, Any]]:
     """The matches of SkillCorner Open Data: id, date, home and away."""
     target = Path(folder or data_dir()) / "matches.json"
     if not target.exists():
@@ -169,7 +175,9 @@ def fetch_match(match_id: int, folder: Path | None = None) -> Path:
 
 
 def _parse_tracking(path: Path, index: dict[int, int]) -> dict[str, np.ndarray]:
-    frames, periods, balls, groups, rows = [], [], [], [], []
+    frames, periods, groups = [], [], []
+    balls: list[list[float]] = []
+    rows: list[list[tuple[int, float, float, bool]]] = []
     with open(path, encoding="utf-8") as lines:
         for line in lines:
             r = json.loads(line)
@@ -202,6 +210,7 @@ def load_match(match_id: int, folder: Path | None = None, cache: bool = True) ->
 
     tracking_file = source / f"{match_id}_tracking_extrapolated.jsonl"
     stored = cache_dir() / "arrays" / f"{match_id}-{tracking_file.stat().st_size}.npz"
+    arrays: dict[str, Any]
     if cache and stored.exists():
         with np.load(stored) as z:
             arrays = {k: z[k] for k in z.files}
@@ -210,7 +219,7 @@ def load_match(match_id: int, folder: Path | None = None, cache: bool = True) ->
         if cache:
             stored.parent.mkdir(parents=True, exist_ok=True)
             part = stored.with_name(f"{stored.stem}.{os.getpid()}.part.npz")
-            np.savez_compressed(part, **arrays)
+            np.savez_compressed(part, **arrays)       # type: ignore[arg-type]  # only arrays in it
             part.replace(stored)
     if not np.array_equal(arrays["frame"], np.arange(len(arrays["frame"]))):
         raise ValueError(f"match {match_id}: tracking frames are not 0..N-1")

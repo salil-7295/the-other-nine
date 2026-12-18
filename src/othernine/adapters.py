@@ -48,12 +48,17 @@ What it cannot do:
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
 from .io import FPS, Match
+
+if TYPE_CHECKING:
+    from kloppy.domain import TrackingDataset
 
 REACH_M = 2.5           # the nearest man has the ball when it is this close to him ...
 TOUCH_S = 0.5           # ... for this long: a pass flies past an opponent in less
@@ -71,13 +76,15 @@ COLUMNS = ["event_id", "event_type", "period", "frame_start", "frame_end", "time
            "possession_epv_for_end"]
 
 
-def _stretches(x: np.ndarray) -> list[tuple]:
+def _stretches(x: np.ndarray) -> list[tuple[Any, int, int]]:
     """(value, first frame, last frame) of every stretch with the same value."""
     first = np.r_[0, np.flatnonzero(x[1:] != x[:-1]) + 1]
-    return list(zip(x[first].tolist(), first.tolist(), np.r_[first[1:] - 1, len(x) - 1].tolist()))
+    return list(zip(x[first].tolist(), first.tolist(), np.r_[first[1:] - 1, len(x) - 1].tolist(),
+                    strict=True))
 
 
-def _dead_ball(ball: np.ndarray, stopped: np.ndarray, marked: bool, size) -> np.ndarray:
+def _dead_ball(ball: np.ndarray, stopped: np.ndarray, marked: bool,
+               size: tuple[float, float]) -> np.ndarray:
     """True where play is stopped: the provider says so, the ball is off the pitch or not there."""
     dead = stopped | (np.abs(ball) > np.asarray(size) / 2).any(1)
     waiting = [np.isnan(ball[:, 0])]
@@ -91,7 +98,7 @@ def _dead_ball(ball: np.ndarray, stopped: np.ndarray, marked: bool, size) -> np.
     return dead
 
 
-def _restart(spot: np.ndarray, size) -> str:
+def _restart(spot: np.ndarray, size: tuple[float, float]) -> str:
     """What the restart was, from where the ball was when play went on (find_losses needs to know
     set pieces: nobody is at his usual spot after one)."""
     to_goal_line, to_side = np.asarray(size) / 2 - np.abs(spot)
@@ -102,7 +109,7 @@ def _restart(spot: np.ndarray, size) -> str:
     return "kick_off" if np.hypot(*spot) < 2 else "free_kick"
 
 
-def _roles(players: list, pos: np.ndarray, side: np.ndarray) -> np.ndarray:
+def _roles(players: Sequence[Any], pos: np.ndarray, side: np.ndarray) -> np.ndarray:
     """Positions in the names roles.py knows. "Defender" or "midfielder" alone (Tracab) becomes a
     central or a wide one by where he stood; a starter without a position is just a "player"."""
     ahead = pos * np.where(side == 0, 1, -1)[:, None]                # his team attacks towards +x
@@ -124,12 +131,13 @@ def _roles(players: list, pos: np.ndarray, side: np.ndarray) -> np.ndarray:
         if len(mine) and "GK" not in [out[i] for i in mine]:
             x = np.where(there[:, mine], ahead[:, mine, 0], np.inf)
             deepest = np.bincount(x.argmin(1)[there[:, mine].any(1)], minlength=len(mine))
-            for i, share in zip(mine, deepest / np.maximum(there[:, mine].sum(0), 1)):
+            for i, share in zip(mine.tolist(), deepest / np.maximum(there[:, mine].sum(0), 1), strict=True):
                 out[i] = "GK" if share > 0.5 else out[i]
     return np.array(out)
 
 
-def _given(losses, teams, start: dict, period: np.ndarray) -> dict[int, int]:
+def _given(losses: Iterable[tuple[Any, Any, Any]], teams: Sequence[Any], start: dict[int, int],
+           period: np.ndarray) -> dict[int, int]:
     """{frame: 0 for the home team, 1 for the away team} of the losses the user passed."""
     names = [{t.team_id, str(t.team_id), t.name, str(t.ground)} for t in teams]
     out = {}
@@ -149,7 +157,8 @@ def _given(losses, teams, start: dict, period: np.ndarray) -> dict[int, int]:
     return dict(sorted(out.items()))
 
 
-def _touches(away: np.ndarray, side: np.ndarray, dead: np.ndarray, given: dict) -> list[list[int]]:
+def _touches(away: np.ndarray, side: np.ndarray, dead: np.ndarray,
+             given: dict[int, int]) -> list[list[int]]:
     """[player, first frame, last frame] every time somebody has the ball for a moment, without the
     touches of a team that never really had it. `dead` is cleared where the user lists a loss."""
     man = np.where((away.min(1) < REACH_M) & ~dead, away.argmin(1), -1)
@@ -163,14 +172,17 @@ def _touches(away: np.ndarray, side: np.ndarray, dead: np.ndarray, given: dict) 
             if not len(zone):
                 continue
             mine = np.flatnonzero(side == t)
-            p = mine[away[zone][:, mine].min(0).argmin()]
+            p = int(mine[away[zone][:, mine].min(0).argmin()])
             if t == team:       # a pass cut out was lost by who played it, not by who stood there
                 p = next((q for q, since, until in reversed(had)
                           if side[q] == t and since <= f <= until + 3 * FPS), p)
             man[zone], sure[zone] = p, True
         before = f
     joined = _joined(dead)
-    lasts = lambda a, b, seconds: b - a + 1 >= seconds * FPS or sure[a:b + 1].any()
+
+    def lasts(a: int, b: int, seconds: float) -> bool:
+        return b - a + 1 >= seconds * FPS or bool(sure[a:b + 1].any())
+
     touches: list[list[int]] = []
     for p, a, b in _stretches(man):
         if p >= 0 and touches and touches[-1][0] == p and a - touches[-1][2] <= FPS \
@@ -183,13 +195,14 @@ def _touches(away: np.ndarray, side: np.ndarray, dead: np.ndarray, given: dict) 
             if lasts(spell[0][1], spell[-1][2], KEEP_S) for t in spell]
 
 
-def _joined(dead: np.ndarray):
+def _joined(dead: np.ndarray) -> Callable[[int, int], bool]:
     """joined(a, b): was the ball in play all the time between these two frames?"""
     stops = np.cumsum(dead)
-    return lambda a, b: stops[a] == stops[b]
+    return lambda a, b: bool(stops[a] == stops[b])
 
 
-def _spells(touches: list[list[int]], side: np.ndarray, joined) -> list[list[list[int]]]:
+def _spells(touches: list[list[int]], side: np.ndarray,
+            joined: Callable[[int, int], bool]) -> list[list[list[int]]]:
     """Touches grouped into one team's spells on the ball; a dead ball ends a spell."""
     out: list[list[list[int]]] = []
     for t in touches:
@@ -200,7 +213,8 @@ def _spells(touches: list[list[int]], side: np.ndarray, joined) -> list[list[lis
     return out
 
 
-def from_kloppy(dataset, match_id: int = 0, title: dict | None = None, losses=None) -> Match:
+def from_kloppy(dataset: TrackingDataset, match_id: int = 0, title: dict[str, Any] | None = None,
+                losses: Iterable[tuple[Any, Any, Any]] | None = None) -> Match:
     """A kloppy TrackingDataset as a Match, both halves (extra time is left out).
 
     losses   optional, your own: (period, seconds since it kicked off, team that lost the ball) for
@@ -212,11 +226,11 @@ def from_kloppy(dataset, match_id: int = 0, title: dict | None = None, losses=No
     """
     from kloppy.domain import BallState, Orientation
 
-    nearest: dict = {}                      # the record closest to every tenth of a second
+    nearest: dict[tuple[int, int], tuple[float, int]] = {}      # record closest to every 0.1 s
     for record in dataset.records:
         t = record.timestamp.total_seconds() * FPS
         slot, off = (record.period.id, round(t)), abs(t - round(t))
-        if record.period.id in (1, 2) and t >= 0 and off < nearest.get(slot, (1.0,))[0]:
+        if record.period.id in (1, 2) and t >= 0 and off < nearest.get(slot, (1.0, 0))[0]:
             nearest[slot] = off, id(record)
     chosen = {record: slot for slot, (_, record) in nearest.items()}
     data = dataset.filter(lambda r: id(r) in chosen)
@@ -235,8 +249,8 @@ def from_kloppy(dataset, match_id: int = 0, title: dict | None = None, losses=No
     period = np.repeat([1, 2], [length[1], length[2]])
     pos, ball = np.full((n, len(players), 2), np.nan), np.full((n, 2), np.nan)
     stopped = np.zeros(n, bool)
-    for (p, slot), record in zip(slots, data.records):
-        f = start[p] + slot
+    for (half, tenth), record in zip(slots, data.records, strict=True):
+        f = start[half] + tenth
         stopped[f] = record.ball_state == BallState.DEAD
         if record.ball_coordinates is not None:
             ball[f] = record.ball_coordinates.x, record.ball_coordinates.y
@@ -245,7 +259,7 @@ def from_kloppy(dataset, match_id: int = 0, title: dict | None = None, losses=No
                 pos[f, column[player.player_id]] = now.coordinates.x, now.coordinates.y
 
     given = None if losses is None else _given(losses, teams, start, period)
-    dead = _dead_ball(ball, stopped, stopped.any(), size)
+    dead = _dead_ball(ball, stopped, bool(stopped.any()), size)
     dead[start[2] - 1 if length[1] else 0] = True                     # half-time
     distance = np.linalg.norm(pos - ball[:, None], axis=-1)
     distance = np.where(np.isnan(distance), np.inf, distance)
@@ -270,11 +284,14 @@ def from_kloppy(dataset, match_id: int = 0, title: dict | None = None, losses=No
         possession=np.full(n, ""), events=events, phases=phases)
 
 
-def _events(touches, side, dead, period, start, ball, distance, size, given):
+def _events(touches: list[list[int]], side: np.ndarray, dead: np.ndarray, period: np.ndarray,
+            start: dict[int, int], ball: np.ndarray, distance: np.ndarray,
+            size: tuple[float, float], given: dict[int, int] | None
+            ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The touches in the columns of SkillCorner's event and phase files that the review reads."""
     joined, rows, press = _joined(dead), [], []
 
-    def clock(f):
+    def clock(f: int) -> str:
         seconds = (f - start[period[f]]) / FPS + 45 * 60 * (period[f] - 1)
         return f"{int(seconds // 60):02d}:{seconds % 60:04.1f}"
 
@@ -283,7 +300,7 @@ def _events(touches, side, dead, period, start, ball, distance, size, given):
         before = touches[j - 1][2] if j else 0
         open_before, open_after = j and joined(before, a), then and joined(b, then[1])
         end, outcome = ("pass", "successful") if open_after else ("unknown", None)
-        if open_after and side[then[0]] != side[p]:
+        if then and open_after and side[then[0]] != side[p]:
             outcome = "unsuccessful" if given is None or b in given else None     # None: not a loss
             if outcome and then[1] - b <= FEET_S * FPS:
                 end, outcome = "possession_loss", None

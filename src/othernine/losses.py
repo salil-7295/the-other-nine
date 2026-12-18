@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -40,8 +42,8 @@ def _taken_from(poss: pd.DataFrame) -> list[tuple[int, int | None]]:
     outcome = poss.pass_outcome if "pass_outcome" in poss else pd.Series("", index=poss.index)
     feet = poss.end_type.eq("possession_loss") & open_play
     astray = poss.end_type.eq("pass") & outcome.eq("unsuccessful") & open_play
-    rows = []
-    for j in np.flatnonzero(feet | astray):
+    rows: list[tuple[int, int | None]] = []
+    for j in np.flatnonzero(feet | astray).tolist():
         if feet[j]:
             rows.append((j, None))
         elif (j + 1 < len(poss) and poss.team_id[j + 1] != poss.team_id[j]
@@ -75,7 +77,8 @@ def find_losses(match: Match) -> pd.DataFrame:
     set_piece = kick_off | poss.game_interruption_before.astype(str).str.contains(SET_PIECE).to_numpy()
     rows = []
     for j, taker in _taken_from(poss):
-        loss, t, f0 = poss.loc[j], int(team[j]), int(end[j] if taker is None else start[taker])
+        loss: Any = poss.loc[j]
+        t, f0 = int(team[j]), int(end[j] if taker is None else start[taker])
         over = int(np.append(start[restart & (start > f0)], last_frame)[0])      # the ball is dead
         back = np.flatnonzero((team == t) & (start > f0))[:1]
         regain = int(start[back[0]]) if len(back) and not restart[back[0]] else None
@@ -107,7 +110,7 @@ def to_review(losses: pd.DataFrame) -> pd.DataFrame:
                   & ~(losses.shot_s <= JUDGE_S)]
 
 
-def _score(loss) -> str:
+def _score(loss: Any) -> str:
     """The score when the ball was lost, own goals first: "0-1"; "" if the events do not say."""
     both = [pd.to_numeric(loss.get(k), errors="coerce") for k in ("team_score",
                                                                   "opponent_team_score")]

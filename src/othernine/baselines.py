@@ -19,6 +19,7 @@ FILE = Path(__file__).parent / "models" / "baselines.json"
 
 
 def men_behind_ball(rows: Possessions) -> np.ndarray:
+    """(N,): how many outfield defenders are goal side of the ball."""
     return np.nansum(rows.defenders[..., 0] < rows.ball[:, None, 0], axis=1).astype(float)
 
 
@@ -38,7 +39,7 @@ def pitch_control(match: Match, mp: MatchPossessions) -> np.ndarray:
     value = np.exp(-to_goal / 18) * (0.2 + angle)
     faced = {t: match.facing(t, match.pos) for t in match.teams}
     out = np.zeros((len(mp.frame), 4))
-    for i, (team, f) in enumerate(zip(mp.defending, mp.frame)):
+    for i, (team, f) in enumerate(zip(mp.defending, mp.frame, strict=True)):
         now, before = faced[team][f], max(0, f - 4)
         speed = np.clip((now - faced[team][before]) / max((f - before) / FPS, 0.1), -9, 9)
         here = ~np.isnan(now[:, 0])
@@ -57,7 +58,7 @@ def pitch_control(match: Match, mp: MatchPossessions) -> np.ndarray:
     return out
 
 
-def fit_baseline(features: np.ndarray, rows: Possessions) -> dict:
+def fit_baseline(features: np.ndarray, rows: Possessions) -> dict[str, list[float]]:
     """The features and their squares, fitted next to the context; returns the frozen part."""
     x, y = np.hstack([features, features ** 2]), rows.log_danger
     known = np.isfinite(y)
@@ -68,10 +69,12 @@ def fit_baseline(features: np.ndarray, rows: Possessions) -> dict:
     return {"mean": mean.tolist(), "sd": sd.tolist(), "coef": coef[base.shape[1]:].tolist()}
 
 
-def baseline_reading(features: np.ndarray, frozen: dict) -> np.ndarray:
+def baseline_reading(features: np.ndarray, frozen: dict[str, list[float]]) -> np.ndarray:
+    """(N,): the part of log danger a frozen baseline explains."""
     x = np.hstack([features, features ** 2])
     return (x - np.array(frozen["mean"])) / np.array(frozen["sd"]) @ np.array(frozen["coef"])
 
 
-def load_baselines(path: Path = FILE) -> dict:
+def load_baselines(path: Path = FILE) -> dict[str, dict[str, list[float]]]:
+    """Both baselines as `fit_baseline` froze them: "headcount" and "pitch_control"."""
     return json.loads(Path(path).read_text(encoding="utf-8"))

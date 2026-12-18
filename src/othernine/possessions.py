@@ -14,6 +14,8 @@ from .valuemap import Possessions
 
 @dataclass
 class MatchPossessions:
+    """The possessions of one match, or of several after `stack`, and who was where in them."""
+
     rows: Possessions
     who: np.ndarray          # (N, 10) which player of the match each defender is, -1 = absent
     defending: np.ndarray    # (N,) id of the team without the ball
@@ -24,6 +26,7 @@ class MatchPossessions:
 
 
 def match_possessions(match: Match) -> MatchPossessions:
+    """Every open-play possession of both teams with at least eight outfield players a side."""
     poss = possessions_of(match)
     start, team = poss.frame_start.to_numpy(), poss.team_id.to_numpy()
     epv_end = _number(poss.possession_epv_for_end).to_numpy()
@@ -37,7 +40,7 @@ def match_possessions(match: Match) -> MatchPossessions:
         ball[t] = match.facing(t, match.ball)
         positions[t] = match.facing(t, match.pos)
 
-    def since(moments, d, f):
+    def since(moments: np.ndarray, d: int, f: int) -> float:
         before = moments[moments <= f]
         if not len(before):
             return np.nan
@@ -69,13 +72,15 @@ def match_possessions(match: Match) -> MatchPossessions:
         who = np.r_[own, np.full(10 - len(own), -1)]
         out.append((b, speed, epv_start[j], full[0], full[1], danger, who, d, f,
                     since(lost[d], d, f), since(cut[d], d, f)))
-    cols = [np.array(c) for c in zip(*out)]
+    cols = [np.array(c) for c in zip(*out, strict=True)]
     rows = Possessions(cols[0], cols[1].astype(float), cols[2].astype(float), cols[3], cols[4],
                        cols[5].astype(float), np.full(len(out), match.match_id))
-    return MatchPossessions(rows, *cols[6:9], cols[9].astype(float), cols[10].astype(float))
+    return MatchPossessions(rows, cols[6], cols[7], cols[8], cols[9].astype(float),
+                            cols[10].astype(float))
 
 
 def stack(parts: list[MatchPossessions]) -> MatchPossessions:
+    """The possessions of several matches as one."""
     rows = Possessions(**{k: np.concatenate([getattr(p.rows, k) for p in parts])
                           for k in Possessions.__dataclass_fields__})
     return MatchPossessions(rows, *(np.concatenate([getattr(p, k) for p in parts])

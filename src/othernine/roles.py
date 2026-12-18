@@ -22,4 +22,5 @@ def line_of(position: str) -> str:
 
 
 def name_of(position: str) -> str:
+    """The position in words: "LCB" -> "left centre-back". Unknown ones come back as they are."""
     return NAME.get(str(position), str(position))

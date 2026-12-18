@@ -7,15 +7,28 @@ import pytest
 
 pytest.importorskip("kloppy")
 
-from kloppy.domain import (BallState, DatasetFlag, Ground, Metadata, Orientation,  # noqa: E402
-                           Period, Player, PlayerData, Point, PositionType, Provider, Team,
-                           TrackingDataset, build_coordinate_system)
-from kloppy.domain.services.frame_factory import create_frame  # noqa: E402
+from kloppy.domain import (
+    BallState,
+    DatasetFlag,
+    Ground,
+    Metadata,
+    Orientation,
+    Period,
+    Player,
+    PlayerData,
+    Point,
+    PositionType,
+    Provider,
+    Team,
+    TrackingDataset,
+    build_coordinate_system,
+)
+from kloppy.domain.services.frame_factory import create_frame
 
-from othernine import find_losses  # noqa: E402
-from othernine.adapters import from_kloppy  # noqa: E402
-from othernine.losses import possessions_of, pressers  # noqa: E402
-from othernine.review import review_data  # noqa: E402
+from othernine import find_losses
+from othernine.adapters import from_kloppy
+from othernine.losses import possessions_of, pressers
+from othernine.review import review_data
 
 RATE = 25               # frames a second: the ten a second of a Match have to be picked
 SECONDS, HALF = 20, 201  # a half lasts 0.0 to 20.0 s: 201 frames of a Match

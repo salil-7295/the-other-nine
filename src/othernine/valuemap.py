@@ -18,8 +18,10 @@ its own goal is at (-52.5, 0). Everything here takes plain numpy arrays: no data
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -32,21 +34,22 @@ DANGER_FLOOR = 0.005           # EPV below this is treated as this before taking
 DEFAULT_MAP = Path(__file__).parent / "models" / "valuemap.json"
 
 
-def _moments(ball, *players):
+def _moments(ball: np.ndarray, *players: np.ndarray
+             ) -> tuple[Callable[[np.ndarray], np.ndarray], np.ndarray, list[np.ndarray]]:
     """Check the shapes: ball (N, 2) and players (N, P, 2), or one moment without the N: ball (2,)
     and players (P, 2) or (2,). Returns a function that gives the answer the shape of the question,
     then ball and players with all their axes."""
-    ball, players = np.asarray(ball, float), [np.asarray(p, float) for p in players]
-    back = lambda answer: answer                                              # noqa: E731
-    if ball.shape == (2,) and all(p.shape[-1:] == (2,) and p.ndim <= 2 for p in players):
-        one = all(p.ndim == 1 for p in players)
+    ball, them = np.asarray(ball, float), [np.asarray(p, float) for p in players]
+    back = lambda answer: answer
+    if ball.shape == (2,) and all(p.shape[-1:] == (2,) and p.ndim <= 2 for p in them):
+        one = all(p.ndim == 1 for p in them)
         back = (lambda answer: answer[0, 0]) if one else (lambda answer: answer[0])
-        ball, players = ball[None], [p.reshape(1, -1, 2) for p in players]
+        ball, them = ball[None], [p.reshape(1, -1, 2) for p in them]
     if ball.ndim != 2 or ball.shape[1] != 2 or any(
-            p.ndim != 3 or p.shape[2] != 2 or len(p) != len(ball) for p in players):
+            p.ndim != 3 or p.shape[2] != 2 or len(p) != len(ball) for p in them):
         raise ValueError("expected (x, y) in metres: ball (2,) with players (2,) or (P, 2), or many "
                          "moments at once: ball (N, 2) with players (N, P, 2)")
-    return back, ball, *players
+    return back, ball, them
 
 
 def goal_frame(points: np.ndarray, ball: np.ndarray) -> np.ndarray:
@@ -68,6 +71,7 @@ def goal_frame(points: np.ndarray, ball: np.ndarray) -> np.ndarray:
 
 
 def default_centres() -> np.ndarray:
+    """(K, 2): the kernel centres, a grid of 8 m around the ball in the goal frame."""
     u, w = np.meshgrid(np.arange(-24, 56.1, KERNEL_M), np.arange(-32, 56.1, KERNEL_M))
     return np.column_stack([u.ravel(), w.ravel()])
 
@@ -101,11 +105,13 @@ class Possessions:
     def __len__(self) -> int:
         return len(self.ball)
 
-    def take(self, rows: np.ndarray) -> "Possessions":
+    def take(self, rows: np.ndarray) -> Possessions:
+        """Only these rows (indices or a mask)."""
         return Possessions(**{k: getattr(self, k)[rows] for k in self.__dataclass_fields__})
 
     @property
     def log_danger(self) -> np.ndarray:
+        """(N,): what the map learns to explain; NaN where the danger is unknown."""
         return np.log(np.clip(np.asarray(self.danger, float), DANGER_FLOOR, None))
 
 
@@ -115,6 +121,8 @@ def _ridge(design: np.ndarray, target: np.ndarray, penalty: np.ndarray) -> np.nd
 
 @dataclass
 class ValueMap:
+    """What a defender's position is worth: `load` the one that comes with the package, or `fit` one."""
+
     centres: np.ndarray               # (K, 2) kernel centres in the goal frame
     width: float
     defend: np.ndarray                # (K,) log danger added by one defender standing on a centre
@@ -124,14 +132,14 @@ class ValueMap:
     density: np.ndarray               # (K,) defenders around each centre in the fitting data
     min_density: float                # below this the map stays silent
     defend_loo: np.ndarray = field(default_factory=lambda: np.zeros((0, 0)))
-    info: dict = field(default_factory=dict)
+    info: dict[str, Any] = field(default_factory=dict)
 
     # -- reading the map ---------------------------------------------------------------------
     # Every method takes many moments at once, players (N, P, 2) with ball (N, 2), and answers
     # (N, P); or one moment, players (P, 2) or (2,) with ball (2,).
     def value(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
         """Log danger each defender adds where he stands (negative = he lowers it)."""
-        back, ball, points = _moments(ball, points)
+        back, ball, (points,) = _moments(ball, points)
         return back(kernels(points, ball, self.centres, self.width) @ self.defend)
 
     def worth(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
@@ -140,7 +148,7 @@ class ValueMap:
 
     def worth_error(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
         """Jackknife standard error of `worth`, leaving out one match at a time."""
-        back, ball, start, end = _moments(ball, start, end)
+        back, ball, (start, end) = _moments(ball, start, end)
         n = len(self.defend_loo)
         if n < 2:
             return back(np.full(start.shape[:2], np.nan))
@@ -151,7 +159,7 @@ class ValueMap:
 
     def support(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
         """How many defenders the fitting data had around each position, on average."""
-        back, ball, points = _moments(ball, points)
+        back, ball, (points,) = _moments(ball, points)
         near = kernels(points, ball, self.centres, self.width)
         return back(near @ self.density / np.maximum(near.sum(-1), 0.25))
 
@@ -159,7 +167,8 @@ class ValueMap:
         """False where the fitting data almost never had a defender. Do not price those."""
         return np.nan_to_num(self.support(points, ball), nan=0.0) >= self.min_density
 
-    def adjustment(self, defenders: np.ndarray, attackers: np.ndarray, ball: np.ndarray):
+    def adjustment(self, defenders: np.ndarray, attackers: np.ndarray,
+                   ball: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(N,), (N,): the summed defender part and attacker part of log danger."""
         near_d = np.nansum(kernels(defenders, ball, self.centres, self.width), axis=1)
         near_a = np.nansum(kernels(attackers, ball, self.centres, self.width), axis=1)
@@ -168,14 +177,15 @@ class ValueMap:
     # -- learning it -------------------------------------------------------------------------
     @classmethod
     def fit(cls, data: Possessions, ridge: float = RIDGE, leave_one_out: bool = True,
-            info: dict | None = None) -> "ValueMap":
+            info: dict[str, Any] | None = None) -> ValueMap:
+        """Learn a map from possessions. `info` is kept with it, for whoever opens the file later."""
         centres = default_centres()
         near_d = np.nansum(kernels(data.defenders, data.ball, centres, KERNEL_M), axis=1)
         near_a = np.nansum(kernels(data.attackers, data.ball, centres, KERNEL_M), axis=1)
         base, y = context(data.ball, data.ball_speed, data.epv), data.log_danger
         known = np.isfinite(y)
 
-        def solve(rows):
+        def solve(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             near = np.hstack([near_d, near_a])[rows]
             sd, used = near.std(0) + 1e-9, near.mean(0) > MIN_PRESENCE
             design = np.hstack([base[rows], near[:, used] / sd[used]])
@@ -198,8 +208,10 @@ class ValueMap:
 
     # -- saving and loading --------------------------------------------------------------------
     def save(self, path: str | Path) -> None:
-        def short(a):
+        """Write the map to a JSON file that `load` reads."""
+        def short(a: np.ndarray) -> list[float]:
             return [float(f"{v:.8g}") for v in np.ravel(a)]
+
         k = len(self.centres)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(json.dumps({
@@ -211,7 +223,7 @@ class ValueMap:
             encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_MAP) -> "ValueMap":
+    def load(cls, path: str | Path = DEFAULT_MAP) -> ValueMap:
         """The map shipped with the package, or one saved with `save`."""
         z = json.loads(Path(path).read_text(encoding="utf-8"))
         a = {k: np.array(z[k], float) for k in ("centres", "defend", "attack", "context_coef",
