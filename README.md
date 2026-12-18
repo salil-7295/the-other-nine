@@ -1,16 +1,16 @@
 # The other nine
 
-**You lose the ball. One or two players press. Of the other nine, whose run home matters most, and did he make it?**
+**"Everybody back!" Every coach has shouted it. But whose run did you really need, and did he make it?**
 
-When a team loses the ball, we all watch the man who presses. The others get a shout: "everybody back!" But their runs are not worth the same, and a coach with five minutes needs a name and a clip.
+After a loss, one or two players press. The other nine should get home, but their runs are not worth the same. A coach with five minutes needs a name and a clip, not a shout.
 
 `othernine` puts a price on every one of those runs and turns a match into one HTML page that works offline.
 
 **[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match).
 
-![A real review: the same player, two similar chances to run home](docs/figures/review.png)
+![A real review: the same player, twice in one half](docs/figures/review.png)
 
-*Auckland FC v Macarthur FC. Same player, similar run. The first time he got from 15 m to 6 m from home in three seconds. The second time, from 14 m to 13 m.*
+*Auckland FC v Macarthur FC. Same player, same half. The first time he got from 15 m to 6 m from home in three seconds. The second time, from 14 m to 13 m.*
 
 ## Try it
 
