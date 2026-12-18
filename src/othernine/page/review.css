@@ -549,6 +549,11 @@ main > section + section {
   display: block;
   margin: 2px 0 1px;
 }
+.why {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
 .rest {
   font-size: 13px;
   color: var(--soft);

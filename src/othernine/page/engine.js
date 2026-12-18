@@ -76,6 +76,15 @@ const Engine = (() => {
           ? "did not come back"
           : "came a little";
 
+  // the others whose run was worth nearly as much: within one point of the largest
+  const CLOSE = 1;
+  const rivals = m =>
+    m.nine
+      .filter((r, i) => i !== m.key && r.priced && !r.pressed && m.nine[m.key].offered - r.offered < CLOSE)
+      .sort((a, b) => b.offered - a.offered);
+  // did a man caught ahead of the ball get level with the spot where it was lost?
+  const side = k => (k.ahead ? (k.level ? "got level with the ball" : "did not get level with the ball") : "was behind the ball");
+
   // -- the clips for a video tool: five seconds before each loss to twelve after ----------------
   // kick: where the half starts in the video, in seconds (null = not typed yet)
   const clip = (m, team, kick) => {
@@ -95,6 +104,7 @@ const Engine = (() => {
         "Metres from home at the loss": k.home_then.toFixed(0),
         "Metres from home after 3 s": k.home_after.toFixed(0),
         "What he did": did(k),
+        "Level with the ball": side(k),
         "Lost by": m.lost_by.name,
         How: m.kind === "pass" ? "pass cut out" : "lost at his feet",
         "What happened": m.outcome,
@@ -156,6 +166,6 @@ const Engine = (() => {
     ]);
     return [head, ...rows].map(r => r.map(cell).join(",")).join("\n");
   };
-  return { value, supported, worth, home, CAME, STAYED, SEEN, closer, did, clip, timeline, sheet, esc };
+  return { value, supported, worth, home, CAME, STAYED, SEEN, closer, did, rivals, side, clip, timeline, sheet, esc };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

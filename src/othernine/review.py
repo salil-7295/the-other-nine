@@ -68,6 +68,9 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
     pos = match.pos[frames].astype(float) * sign
     seen = match.seen if match.seen is not None else np.ones(match.pos.shape[:2], bool)
     window = slice(f0, f0 + int(SECONDS * FPS) + 1)
+    past, past_after = runs.start[:, 0] - loss.x, runs.end[:, 0] - loss.x    # metres ahead of the ball
+    ahead = ~runs.pressed & np.isfinite(past_after) & (past > 0)  # caught on the wrong side of it
+    level = ahead & (past_after <= 0)
 
     nine = []
     for q, p in enumerate(spots.players):
@@ -88,7 +91,8 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
             if has_home else None,
             "home_after": round(float(np.linalg.norm(runs.home[q] - runs.end[q])), 1)
             if has_home else None,
-            "metres": round(float(runs.metres[q]), 1), "key": q == runs.key})
+            "metres": round(float(runs.metres[q]), 1), "key": q == runs.key,
+            "past": round(float(past[q]), 1), "ahead": bool(ahead[q]), "level": bool(level[q])})
     key = next(i for i, r in enumerate(nine) if r["key"])
     them = [int(p) for p in match.outfield(match.opponent(loss.team_id))
             if np.isfinite(pos[:, p, 0]).any()]
@@ -99,15 +103,13 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
                  & (ev.frame_end >= f0) & (ev.frame_start <= last)]
     index = {int(i): n for n, i in enumerate(match.player_ids)}
     lost_by = index[int(loss.player_id)]
-    start, end = runs.start[:, 0] - loss.x, runs.end[:, 0] - loss.x
-    ahead = ~runs.pressed & np.isfinite(end) & (start > 0)     # caught on the wrong side of the ball
     return {
         "clock": _clock(loss.clock, loss.period), "period": int(loss.period), "kind": loss.kind,
         "seconds": round(_seconds(loss.clock), 1), "score": loss.score,
         "third": "attacking" if loss.x > 17.5 else "own" if loss.x < -17.5 else "middle",
         "lost_by": {"n": int(match.player_number[lost_by]), "name": str(match.player_name[lost_by])},
         "outcome": _outcome(loss, not match.meta.get("tracking_only")), "shot": bool(np.isfinite(loss.shot_s)), "goal": bool(loss.goal),
-        "ahead": int(ahead.sum()), "level": int((ahead & (end <= 0)).sum()),
+        "ahead": int(ahead.sum()), "level": int(level.sum()),
         "danger": None if np.isnan(loss.danger) else round(100 * float(loss.danger), 1),
         "window": round(float(loss.window_s), 1), "t0": int((f0 - first) // STEP),
         "ball": _decimetres(ball), "nine": nine, "key": key,

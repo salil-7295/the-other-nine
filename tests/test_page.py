@@ -36,6 +36,31 @@ def test_every_moment_is_complete(data):
             assert all(len(r["xy"]) == frames and 2 * len(r["seen"]) == frames for r in m["nine"])
 
 
+def test_level_is_counted_man_by_man(data):
+    for team in data["teams"]:
+        for m in team["moments"]:
+            assert m["ahead"] == sum(r["ahead"] for r in m["nine"])
+            assert m["level"] == sum(r["level"] for r in m["nine"])
+            assert all(r["past"] >= 0 and not r["pressed"] for r in m["nine"] if r["ahead"])
+            assert all(r["ahead"] for r in m["nine"] if r["level"])
+
+
+def test_the_price_is_the_step_between_two_places(data, value_map):
+    """The page explains a price with the map value at the start and at the end of the run."""
+    m = data["teams"][0]["moments"][0]
+    key, t0 = m["nine"][m["key"]], m["t0"]
+    start, ball = (np.array(v[2 * t0:2 * t0 + 2]) / 10 for v in (key["xy"], m["ball"]))
+    places = np.array([[start, np.array(key["target"]) / 10]])
+    here, there = -100 * value_map.value(places, ball[None])[0].ravel()
+    assert abs((there - here) - key["offered"]) < 0.15
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.parametrize("name", ["engine.js", "review.js"])
+def test_the_scripts_are_valid(name):
+    subprocess.run(["node", "--check", str(ENGINE.parent / name)], check=True)
+
+
 def test_the_pair_is_alike(data):
     for team in data["teams"]:
         if team["pair"]:

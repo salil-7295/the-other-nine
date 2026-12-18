@@ -845,6 +845,26 @@
    ]
   }
  },
+ "simple_rules": {
+  "losses": 813,
+  "men": 8.322263222632227,
+  "by_chance": 0.12362941486557724,
+  "close_calls": 0.5522755227552276,
+  "same_man": {
+   "Farthest from home": {
+    "all": 0.28413284132841327,
+    "clear": 0.40934065934065933
+   },
+   "Farthest ahead of the ball": {
+    "all": 0.37023370233702335,
+    "clear": 0.4697802197802198
+   },
+   "Farthest from home among the men ahead of the ball": {
+    "all": 0.3972939729397294,
+    "clear": 0.5521978021978022
+   }
+  }
+ },
  "review": {
   "matches": 10,
   "losses": 813,

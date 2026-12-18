@@ -77,6 +77,18 @@ By where the man is when the ball is lost:
 
 Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
 
+### Would a simple rule name the same man?
+
+The map ties with a count of the men behind the ball as a danger meter. A count says how many men are missing, not who. So we asked whether a rule without a map would pick the same man, in {rule_losses} losses with {rule_men:.0f} men to choose from on average:
+
+| Rule | Names the same man as the map | When the map has a clear winner |
+|---|---|---|
+{rules}
+| By chance | {by_chance:.0%} | |
+
+- **This shows a different choice, not a better one.** We have no proof that the map's man is the right one.
+- **The choice is often close.** In {close:.0%} of losses the next man is less than one point behind. The review page then names him too.
+
 ### What players did
 
 In {reviewed} open-play losses of these ten matches, balls lost at the feet and passes cut out together:
@@ -106,6 +118,7 @@ def row(name: str, v: dict, verdict: bool = False, d: int = 2) -> str:
 def main():
     r = json.loads((DOCS / "results.json").read_text(encoding="utf-8"))
     one, later, far, review = r["one_man"], r["later"], r["same_distance"], r["review"]
+    rules = r["simple_rules"]
     size, (first, second) = one["% more danger for each 1% of price"], r["five_metres_back"].values()
     worth = lambda v: f"{v['worth']:+.1f}% [{v['low']:+.1f}, {v['high']:+.1f}]"
     plain = lambda name: name.split(" ", 1)[1][0].upper() + name.split(" ", 1)[1][1:]
@@ -122,6 +135,10 @@ def main():
                         if isinstance(v, dict) and "mean" in v),
         metres="\n".join(f"| {k[0].upper() + k[1:]} | {worth(first[k])} | {worth(second[k])} |"
                          for k in first if k != "curve"),
+        rule_losses=rules["losses"], rule_men=rules["men"], by_chance=rules["by_chance"],
+        close=rules["close_calls"],
+        rules="\n".join(f"| {k} | {v['all']:.0%} | {v['clear']:.0%} |"
+                        for k, v in rules["same_man"].items()),
         reviewed=review["losses"], closer=far["closer"], others=far["others_closer"],
         gap=far["difference"]["mean"], gap_low=far["difference"]["low"],
         gap_high=far["difference"]["high"],

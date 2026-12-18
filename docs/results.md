@@ -80,6 +80,20 @@ By where the man is when the ball is lost:
 
 Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
 
+### Would a simple rule name the same man?
+
+The map ties with a count of the men behind the ball as a danger meter. A count says how many men are missing, not who. So we asked whether a rule without a map would pick the same man, in 813 losses with 8 men to choose from on average:
+
+| Rule | Names the same man as the map | When the map has a clear winner |
+|---|---|---|
+| Farthest from home | 28% | 41% |
+| Farthest ahead of the ball | 37% | 47% |
+| Farthest from home among the men ahead of the ball | 40% | 55% |
+| By chance | 12% | |
+
+- **This shows a different choice, not a better one.** We have no proof that the map's man is the right one.
+- **The choice is often close.** In 55% of losses the next man is less than one point behind. The review page then names him too.
+
 ### What players did
 
 In 813 open-play losses of these ten matches, balls lost at the feet and passes cut out together:

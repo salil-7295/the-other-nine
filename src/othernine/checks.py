@@ -172,6 +172,20 @@ def _needed_man(mp, value_map, spots) -> tuple:
     return np.where(enough, worth[row, man], 0), value.sum(1) - value[row, man], enough
 
 
+def _simple_rules(teams: list[dict]) -> list[list]:
+    """Would a rule without a map name the same man? One row per reviewed loss: the number of men to
+    choose from, is the map's man more than one point ahead of the next, and does each rule name him."""
+    rows = []
+    for m in (m for t in teams for m in t["moments"]):
+        men = [r for r in m["nine"] if r["priced"] and not r["pressed"]]
+        key, worth = m["nine"][m["key"]], sorted(r["offered"] for r in men)
+        ahead = [r for r in men if r["ahead"]] or men
+        picks = (max(men, key=lambda r: r["home_then"]), max(men, key=lambda r: r["past"]),
+                 max(ahead, key=lambda r: r["home_then"]))
+        rows.append([len(men), worth[-1] - worth[-2] > 1, *(p is key for p in picks)])
+    return rows
+
+
 def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
     value_map = value_map or ValueMap.load()
     match = load_match(match_id)
@@ -214,12 +228,12 @@ def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
                 "men behind fixed": link(k, price, attack, others, behind, behind ** 2),
                 "size": float(100 * (x @ y) / (x @ x)), "price": x, "danger": 100 * y}
 
+    teams = review_data(match, value_map, losses)["teams"]
     return {"match": match_id, "since": _since_the_loss(match, mp, value_map),
             "possessions": mp, "men": _men(match, losses), "one_man": one_man(),
             "moments": len(np.unique((mp.frame - mp.since_loss * FPS)[
                 np.isfinite(left) & (mp.since_loss <= 10)].round())),
-            "teams": [{"numbers": t["numbers"]}
-                      for t in review_data(match, value_map, losses)["teams"]],
+            "teams": [{"numbers": t["numbers"]} for t in teams], "rules": _simple_rules(teams),
             "feet": {**readings(mp.since_loss), "runs": _runs_table(match, value_map, losses, spots, "feet")},
             "pass": {**readings(mp.since_cut), "runs": _runs_table(match, value_map, losses, spots, "pass")}}
 
@@ -275,6 +289,16 @@ def _same_distance(runs: pd.DataFrame, far: float = 12.0) -> dict:
     return {"men": int(t.key.sum()), "other_men": int((~t.key).sum()),
             "closer": float(t[t.key].closer.mean()), "others_closer": float(t[~t.key].closer.mean()),
             "difference": summarise(per[True] - per[False])}
+
+
+def _rules_against_the_map(parts: list[dict]) -> dict:
+    men, clear, *same = np.array([r for p in parts for r in p["rules"]], float).T
+    names = ("Farthest from home", "Farthest ahead of the ball",
+             "Farthest from home among the men ahead of the ball")
+    return {"losses": len(men), "men": float(men.mean()), "by_chance": float((1 / men).mean()),
+            "close_calls": float(1 - clear.mean()),
+            "same_man": {n: {"all": float(s.mean()), "clear": float(s[clear == 1].mean())}
+                         for n, s in zip(names, same)}}
 
 
 def _r2(y, p) -> float:
@@ -349,6 +373,7 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
         "five_metres_back": {"the map": five_metres_back(ValueMap.load(), men),
                              "a second map, learned on these matches only":
                              five_metres_back(ValueMap.fit(second), men)},
+        "simple_rules": _rules_against_the_map(parts),
         "review": typical_numbers([t for p in parts for t in p["teams"]]),
         "key_man": {
             "line": share(top), "line_of_all_runs": share(runs),
@@ -386,6 +411,11 @@ def as_text(result: dict) -> str:
         lines.append(f"  {name}")
         lines += [f"    {where:24s} {v['worth']:+.2f} [{v['low']:+.2f}, {v['high']:+.2f}]   "
                   f"{v['men']} men" for where, v in part.items() if where != "curve"]
+    s = result["simple_rules"]
+    lines += ["", f"Run later, not in the plan: does a simple rule name the same man? ({s['losses']} losses, "
+              f"{s['by_chance']:.0%} by chance; {s['close_calls']:.0%} are close calls)"]
+    lines += [f"  {name:52s} {v['all']:.0%}; {v['clear']:.0%} when the map has a clear winner"
+              for name, v in s["same_man"].items()]
     r = result["review"]
     lines += ["", f"What happened in {r['losses']} losses (both kinds): the run worth most belonged to "
               f"a midfielder or forward in {r['upfield']:.0%}. He was {r['home_then']} m from home, "
