@@ -1,6 +1,7 @@
 """Draw docs/figures/evidence.png from docs/results.json (made by `othernine check -o docs/results.json`)."""
 
 import json
+import logging
 from pathlib import Path
 
 import matplotlib
@@ -10,6 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
+logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)   # not every font is needed
 ACCENT, INK, SOFT, LINE = "#e4572e", "#15202b", "#5d6b78", "#d5dce1"
 plt.rcParams.update({"font.family": ["Inter", "Helvetica Neue", "Arial", "DejaVu Sans"],
                      "font.size": 11, "axes.edgecolor": LINE, "text.color": INK,
@@ -43,17 +45,31 @@ def title(ax, head, sub):
 def main():
     r = json.loads((DOCS / "results.json").read_text(encoding="utf-8"))
     plan, later = r["primary"], r["later"]
-    fig, (a, b, c) = plt.subplots(1, 3, figsize=(15.2, 4.9), gridspec_kw={"wspace": .16})
+    fig, ((a, one), (b, c)) = plt.subplots(2, 2, figsize=(11.6, 9.6),
+                                           gridspec_kw={"wspace": .16, "hspace": .62})
     dots(a, [("ball lost at a player's feet (planned test)",
               plan["P1 the map reads danger on unseen matches"], ACCENT),
              ("pass cut out (checked later)", later["P1 the map reads danger"], SOFT)])
     a.set_xlabel("correlation with the danger that followed")
-    title(a, "The map reads danger in matches it never saw",
+    title(a, "1. The map reads danger in matches it never saw",
           "Each small dot is one match. Ball position and the chance\nat that moment are held fixed.")
+    price, danger, low, high = (np.array([q[k] for q in r["one_man"]["curve"]])
+                                for k in ("price", "danger", "low", "high"))
+    one.plot([-2.6, 3.4], [-2.6, 3.4], color="#9aa6b1", lw=1.2, ls="--", zorder=1)
+    one.errorbar(price, danger, yerr=[danger - low, high - danger], fmt="o", color=ACCENT, ms=8,
+                 mec="white", mew=1.3, elinewidth=2, zorder=3)
+    one.text(1.76, .75, "exactly\nright", color=SOFT, fontsize=10.2, ha="center", va="top")
+    one.set_xlim(-2.8, 3.6)
+    one.set_ylim(-4.2, 5.4)
+    one.set_xticks([-2, 0, 2], ["-2%", "0", "+2%"])
+    one.set_yticks([-4, -2, 0, 2, 4], ["-4%", "-2%", "0", "+2%", "+4%"])
+    one.set_xlabel("his price (0 = usual for such a moment)")
+    title(one, "2. One man's price is about the right size",
+          "Danger that followed while he was away. The ball, the\nattackers and the other nine are held fixed.")
     dots(b, [("how far he is from home", plan["P2 getting closer to home follows distance"], INK),
              ("how much his run is worth", plan["P2 getting closer to home follows worth"], ACCENT)])
     b.set_xlabel("how strongly it goes with metres closer to home in 3 s")
-    title(b, "Distance sets the run. Worth does not.",
+    title(b, "3. Distance sets the run. Worth does not.",
           "Players run home harder when they are far away,\nnot when their run matters more.")
     maps = list(r["five_metres_back"].values())
     for part, colour, style in ((maps[1], "#8b98a4", "--"), (maps[0], ACCENT, "-")):
@@ -70,9 +86,9 @@ def main():
     c.set_ylim(-1.5, 3)
     c.set_yticks([-1, 0, 1, 2, 3], ["-1%", "0", "1%", "2%", "3%"])
     c.set_xlabel("behind the ball      metres      ahead of the ball")
-    title(c, "Get level with the ball",
+    title(c, "4. Level with the ball is what counts",
           "What five metres back are worth. Running deeper than\nthe ball adds next to nothing.")
-    fig.subplots_adjust(left=.025, right=.985, top=.74, bottom=.13)
+    fig.subplots_adjust(left=.03, right=.985, top=.885, bottom=.065)
     fig.savefig(DOCS / "figures" / "evidence.png", dpi=150, facecolor="white")
 
 

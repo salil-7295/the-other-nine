@@ -15,6 +15,7 @@ log danger = f(ball position, ball speed, EPV now, EPV now squared)
 - Because danger is on the log scale, a difference of 0.05 is about 5% less danger. A 4.0% chance becomes 3.8%.
 - **Silence.** Where the fitting data almost never had a defender (the rarest 5% of places), the map gives no number.
 - **Range.** The map is learned ten more times, each time without one match. The range shown next to a number says how far it moves (jackknife, t with 9 degrees of freedom).
+- **One man's number.** The map is learned from all twenty men together. Whether the part of a single man means anything was checked afterwards: with the other nine defenders held fixed, 1% of price went with 0.9% more danger in matches the map never saw ([results](results.md)). Most of it is whether he is behind the ball.
 
 The sum form is a choice. It cannot say "these two cover for each other". In return every man has his own number, and the whole map is 132 weights you can print.
 
@@ -28,11 +29,15 @@ For every outfield player, one ridge regression of his position on the ball posi
 - **Made:** from the same start to where he really was three seconds later, priced the same way.
 - **The run worth most** is the largest one on offer among the players who do not press. Pressing is SkillCorner's on-ball engagement within the three seconds.
 
-By construction, men high up the pitch have the most to give. So "it is usually a midfielder or a forward" is a description, not a discovery.
+By construction, men high up the pitch have the most to give. So "it is usually a midfielder or a forward" is a description, not a discovery. And the largest of eight or so numbers is a little too large on average: read the order, and the range, more than the last decimal. Nearly half of all runs home are worth nothing or less.
 
 ## Which losses
 
 A player loses the ball at his feet, or his pass is cut out, with the ball staying in play. The opponent must really have it (a possession of a second, or a pass), for at least three seconds and without a shot in that time. Losses within 15 seconds of a kick-off, corner, free kick or penalty are left out, because nobody is where open play puts him. This last rule was added after the test, for the review only.
+
+## Data from other providers (experimental)
+
+`othernine.adapters.from_kloppy` turns a [kloppy](https://kloppy.pysport.org) tracking dataset into a match. Give it your own list of losses, or let it guess them from the positions. Guessing finds about 70% of the losses in SkillCorner's events, and a little more than half of what it finds is in them. So a page made that way carries a warning, and shots are not shown. It was measured on SkillCorner data only.
 
 ## What we tried and dropped (on the ten fitting matches)
 
@@ -42,7 +47,7 @@ A player loses the ball at his feet, or his pass is cut out, with the ball stayi
 
 ## Two simpler models to compare with
 
-A simplified pitch control and the number of men behind the ball, in `baselines.py`. Both were fitted on the same ten matches, next to the same ball and EPV part, and frozen with the map. On the test matches they read danger as well as the map does. They cannot say what one man's run is worth.
+A simplified pitch control and the number of men behind the ball, in `baselines.py`. Both were fitted on the same ten matches, next to the same ball and EPV part, by the script that ran the planned test. The file in the package was added after it; fitting it again from the ten matches gives the same numbers. On the test matches both read danger as well as the map does. They cannot say what one man's run is worth.
 
 ## Literature
 

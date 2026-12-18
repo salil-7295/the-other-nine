@@ -56,18 +56,31 @@ def test_wide_midfielders_are_midfielders():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-def test_clips_for_a_video_tool():
-    clips = [{"start": 10, "end": 27, "labels": {"Player": 'O\'Neil <"9"> & co', "Clock": "00:15"}}]
-    script = ("const E=require(process.argv[1]),c=JSON.parse(process.argv[2]);"
-              "console.log(JSON.stringify([E.timeline('A & B',c),E.sheet(c),E.sheet([])]))")
-    out = subprocess.run(["node", "-e", script, str(ENGINE), json.dumps(clips)], check=True,
-                         text=True, capture_output=True)
-    timeline, sheet, empty = json.loads(out.stdout)
-    clip = ElementTree.fromstring(timeline.encode()).find("ALL_INSTANCES/instance")
-    assert (clip.find("start").text, clip.find("end").text) == ("10.0", "27.0")
-    assert clip.find("code").text == "A & B"
-    assert clip.find("label/text").text == 'O\'Neil <"9"> & co'
-    assert sheet.splitlines()[0] == '"Start (s)","End (s)","Player","Clock"' and len(empty) > 5
+def test_clips_for_a_video_tool(data):
+    """Real moments as clips: the right second of the video, one row per answer, odd names."""
+    team = json.loads(json.dumps(data["teams"][0]))
+    came, missed = team["moments"][:2]
+    man = came["nine"][came["key"]]
+    team["name"], team["players"][man["p"]]["name"] = "A & B", "=O'Neil <\"9\">\x07"
+    came.update(period=2, seconds=2800)
+    man.update(on_camera=1, home_then=16, home_after=4)
+    missed["nine"][missed["key"]]["on_camera"] = 0
+    script = ("const E=require(process.argv[1]),D=JSON.parse(require('fs').readFileSync(0,'utf8')),"
+              "[a,b]=D.moments,c=[E.clip(a,D,3600),E.clip(b,D,0)];console.log(JSON.stringify("
+              "[E.timeline(c),E.sheet(c),E.sheet([]),E.clip(a,D,null).start]))")
+    out = subprocess.run(["node", "-e", script, str(ENGINE)], check=True, text=True,
+                         capture_output=True, input=json.dumps(team))
+    timeline, sheet, empty, unknown = json.loads(out.stdout)
+    file = ElementTree.fromstring(timeline.encode())
+    clip = file.find("ALL_INSTANCES/instance")
+    assert (clip.find("start").text, clip.find("end").text) == ("3695.0", "3712.0")
+    assert clip.find("code").text == "A & B: came back"
+    labels = {label.find("group").text: label.find("text").text for label in clip.iter("label")}
+    assert labels["Run worth most"] == "=O'Neil <\"9\">" and labels["What he did"] == "came 12 m closer"
+    rows = {row.find("code").text: row.find("R").text for row in file.iter("row")}
+    assert rows["A & B: came back"] == str(0x4f * 257) and "A & B: not on camera" in rows
+    assert sheet.startswith('"Start (s)","End (s)","Row","Clock"') and '"\'=O' in sheet
+    assert len(empty) > 5 and unknown is None
 
 
 def test_page_needs_no_internet(data):

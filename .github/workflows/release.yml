@@ -1,0 +1,21 @@
+name: release
+# Started by hand only. Publishes to PyPI without a password: on pypi.org, add this repository and
+# the file name release.yml as a "trusted publisher" of othernine first.
+on: workflow_dispatch
+jobs:
+  pypi:
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Links and pictures in the README that also work on pypi.org
+        run: |
+          repo=https://github.com/salil-7295/the-other-nine
+          sed -i -E "s#(!\[[^]]*\])\(docs/#\1(https://raw.githubusercontent.com/salil-7295/the-other-nine/main/docs/#; s#\]\((docs/|LICENSE)#](${repo}/blob/main/\1#g" README.md
+      - run: pip install build twine && python -m build && twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1

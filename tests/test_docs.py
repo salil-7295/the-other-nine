@@ -4,7 +4,6 @@ import json
 import re
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,13 +11,14 @@ README = ROOT / "README.md"
 
 
 @pytest.mark.skipif(not README.exists(), reason="installed without the repository")
-def test_readme_example_runs():
-    code = re.search(r"```python\n(.*?)```", README.read_text(encoding="utf-8"), re.S).group(1)
-    *lines, last = code.strip().splitlines()
+def test_readme_examples():
+    first, second = re.findall(r"```python\n(.*?)```", README.read_text(encoding="utf-8"), re.S)
+    *lines, last = first.strip().splitlines()
     scope = {}
     exec("\n".join(lines), scope)
-    answer = eval(last.split("#")[0], scope)
-    assert np.shape(answer) == (1, 1) and 0 < answer[0, 0] < 20
+    promised = float(re.search(r"# ([\d.]+)", last).group(1))
+    assert abs(eval(last.split("#")[0], scope) - promised) < 0.05
+    compile(second, "README", "exec")
 
 
 @pytest.mark.skipif(not README.exists(), reason="installed without the repository")

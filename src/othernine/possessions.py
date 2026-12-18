@@ -15,6 +15,7 @@ from .valuemap import Possessions
 @dataclass
 class MatchPossessions:
     rows: Possessions
+    who: np.ndarray          # (N, 10) which player of the match each defender is, -1 = absent
     defending: np.ndarray    # (N,) id of the team without the ball
     frame: np.ndarray        # (N,)
     since_loss: np.ndarray   # (N,) seconds since a player of the defending team lost the ball at
@@ -57,24 +58,26 @@ def match_possessions(match: Match) -> MatchPossessions:
         near = np.flatnonzero((start >= f) & (start <= f + DANGER_S * FPS) & (start < until)
                               & (team == team[j]))
         danger = np.nanmax(epv_end[near]) if np.isfinite(epv_end[near]).any() else np.nan
-        own = positions[d][f][match.outfield(d)]
-        opp = positions[d][f][match.outfield(team[j])]
-        own, opp = own[~np.isnan(own[:, 0])][:10], opp[~np.isnan(opp[:, 0])][:10]
+        own, opp = match.outfield(d), positions[d][f][match.outfield(team[j])]
+        own = own[~np.isnan(positions[d][f][own, 0])][:10]
+        opp = opp[~np.isnan(opp[:, 0])][:10]
         if len(own) < 8 or len(opp) < 8:
             continue
         full = np.full((2, 10, 2), np.nan)
-        full[0, :len(own)], full[1, :len(opp)] = own, opp
+        full[0, :len(own)], full[1, :len(opp)] = positions[d][f][own], opp
         speed = -(b[0] - ball[d][max(0, f - 5)][0]) / 0.5
-        out.append((b, speed, epv_start[j], full[0], full[1], danger, d, f, since(lost[d], d, f),
-                    since(cut[d], d, f)))
+        who = np.r_[own, np.full(10 - len(own), -1)]
+        out.append((b, speed, epv_start[j], full[0], full[1], danger, who, d, f,
+                    since(lost[d], d, f), since(cut[d], d, f)))
     cols = [np.array(c) for c in zip(*out)]
     rows = Possessions(cols[0], cols[1].astype(float), cols[2].astype(float), cols[3], cols[4],
                        cols[5].astype(float), np.full(len(out), match.match_id))
-    return MatchPossessions(rows, cols[6], cols[7], cols[8].astype(float), cols[9].astype(float))
+    return MatchPossessions(rows, *cols[6:9], cols[9].astype(float), cols[10].astype(float))
 
 
 def stack(parts: list[MatchPossessions]) -> MatchPossessions:
     rows = Possessions(**{k: np.concatenate([getattr(p.rows, k) for p in parts])
                           for k in Possessions.__dataclass_fields__})
     return MatchPossessions(rows, *(np.concatenate([getattr(p, k) for p in parts])
-                                    for k in ("defending", "frame", "since_loss", "since_cut")))
+                                    for k in ("who", "defending", "frame", "since_loss",
+                                              "since_cut")))

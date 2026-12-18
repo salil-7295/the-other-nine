@@ -44,14 +44,14 @@ def _clock(clock: str, period: int) -> str:
     return f"{seconds // 60:02d}:{seconds % 60:02d}{stoppage}"
 
 
-def _outcome(loss) -> str:
+def _outcome(loss, events: bool = True) -> str:
     if loss.goal or np.isfinite(loss.shot_s):
         return f"{'Goal' if loss.goal else 'Shot'} after {loss.shot_s:.0f} s"
     if np.isfinite(loss.won_back_s):
         return f"Won back after {loss.won_back_s:.0f} s"
     if loss.window_s < AFTER_S:
         return f"Ball out of play after {loss.window_s:.0f} s"
-    return "They kept it for 10 s, no shot"
+    return "They kept it for 10 s" + (", no shot" if events else "")
 
 
 def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: dict) -> dict | None:
@@ -106,7 +106,7 @@ def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: d
         "seconds": round(_seconds(loss.clock), 1), "score": loss.score,
         "third": "attacking" if loss.x > 17.5 else "own" if loss.x < -17.5 else "middle",
         "lost_by": {"n": int(match.player_number[lost_by]), "name": str(match.player_name[lost_by])},
-        "outcome": _outcome(loss), "shot": bool(np.isfinite(loss.shot_s)), "goal": bool(loss.goal),
+        "outcome": _outcome(loss, not match.meta.get("tracking_only")), "shot": bool(np.isfinite(loss.shot_s)), "goal": bool(loss.goal),
         "ahead": int(ahead.sum()), "level": int((ahead & (end <= 0)).sum()),
         "danger": None if np.isnan(loss.danger) else round(100 * float(loss.danger), 1),
         "window": round(float(loss.window_s), 1), "t0": int((f0 - first) // STEP),
@@ -195,6 +195,7 @@ def review_data(match: Match, value_map: ValueMap | None = None, losses=None) ->
                   "score": [meta.get("home_team_score"), meta.get("away_team_score")],
                   "date": f"{date.day} {date:%B %Y}" if date else "",
                   "synthetic": bool(meta.get("synthetic", False)),
+                  "tracking_only": meta.get("tracking_only"),     # losses "guessed" or "your own"
                   "fitted": match.match_id in (value_map.info or {}).get("matches", [])},
         "seconds": SECONDS, "fps": FPS / STEP,
         "map": {"centres": value_map.centres.tolist(), "width": value_map.width,

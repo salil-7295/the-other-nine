@@ -32,6 +32,23 @@ DANGER_FLOOR = 0.005           # EPV below this is treated as this before taking
 DEFAULT_MAP = Path(__file__).parent / "models" / "valuemap.json"
 
 
+def _moments(ball, *players):
+    """Check the shapes: ball (N, 2) and players (N, P, 2), or one moment without the N: ball (2,)
+    and players (P, 2) or (2,). Returns a function that gives the answer the shape of the question,
+    then ball and players with all their axes."""
+    ball, players = np.asarray(ball, float), [np.asarray(p, float) for p in players]
+    back = lambda answer: answer                                              # noqa: E731
+    if ball.shape == (2,) and all(p.shape[-1:] == (2,) and p.ndim <= 2 for p in players):
+        one = all(p.ndim == 1 for p in players)
+        back = (lambda answer: answer[0, 0]) if one else (lambda answer: answer[0])
+        ball, players = ball[None], [p.reshape(1, -1, 2) for p in players]
+    if ball.ndim != 2 or ball.shape[1] != 2 or any(
+            p.ndim != 3 or p.shape[2] != 2 or len(p) != len(ball) for p in players):
+        raise ValueError("expected (x, y) in metres: ball (2,) with players (2,) or (P, 2), or many "
+                         "moments at once: ball (N, 2) with players (N, P, 2)")
+    return back, ball, *players
+
+
 def goal_frame(points: np.ndarray, ball: np.ndarray) -> np.ndarray:
     """Positions seen from the ball, looking at the own goal.
 
@@ -110,31 +127,36 @@ class ValueMap:
     info: dict = field(default_factory=dict)
 
     # -- reading the map ---------------------------------------------------------------------
+    # Every method takes many moments at once, players (N, P, 2) with ball (N, 2), and answers
+    # (N, P); or one moment, players (P, 2) or (2,) with ball (2,).
     def value(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
-        """(N, P): log danger each defender adds where he stands (negative = he lowers it)."""
-        return kernels(points, ball, self.centres, self.width) @ self.defend
+        """Log danger each defender adds where he stands (negative = he lowers it)."""
+        back, ball, points = _moments(ball, points)
+        return back(kernels(points, ball, self.centres, self.width) @ self.defend)
 
     def worth(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
-        """(N, P): about how many per cent less danger goes with being at `end`, not at `start`."""
+        """About how many per cent less danger goes with a defender at `end`, not at `start`."""
         return 100 * (self.value(start, ball) - self.value(end, ball))
 
     def worth_error(self, start: np.ndarray, end: np.ndarray, ball: np.ndarray) -> np.ndarray:
-        """(N, P): jackknife standard error of `worth`, leaving out one match at a time."""
+        """Jackknife standard error of `worth`, leaving out one match at a time."""
+        back, ball, start, end = _moments(ball, start, end)
         n = len(self.defend_loo)
         if n < 2:
-            return np.full(np.shape(start)[:2], np.nan)
+            return back(np.full(start.shape[:2], np.nan))
         move = (kernels(start, ball, self.centres, self.width)
                 - kernels(end, ball, self.centres, self.width))
         each = 100 * move @ self.defend_loo.T
-        return np.sqrt((n - 1) / n * ((each - each.mean(-1, keepdims=True)) ** 2).sum(-1))
+        return back(np.sqrt((n - 1) / n * ((each - each.mean(-1, keepdims=True)) ** 2).sum(-1)))
 
     def support(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
-        """(N, P): how many defenders the fitting data had around each position, on average."""
+        """How many defenders the fitting data had around each position, on average."""
+        back, ball, points = _moments(ball, points)
         near = kernels(points, ball, self.centres, self.width)
-        return near @ self.density / np.maximum(near.sum(-1), 0.25)
+        return back(near @ self.density / np.maximum(near.sum(-1), 0.25))
 
     def supported(self, points: np.ndarray, ball: np.ndarray) -> np.ndarray:
-        """(N, P) bool: False where the data almost never had a defender. Do not price those."""
+        """False where the fitting data almost never had a defender. Do not price those."""
         return np.nan_to_num(self.support(points, ball), nan=0.0) >= self.min_density
 
     def adjustment(self, defenders: np.ndarray, attackers: np.ndarray, ball: np.ndarray):
@@ -179,6 +201,7 @@ class ValueMap:
         def short(a):
             return [float(f"{v:.8g}") for v in np.ravel(a)]
         k = len(self.centres)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(json.dumps({
             "info": self.info, "width": self.width, "min_density": self.min_density,
             "centres": np.round(self.centres, 3).tolist(), "defend": short(self.defend),

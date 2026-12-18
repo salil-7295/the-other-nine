@@ -132,8 +132,7 @@ def _since_the_loss(match, mp, value_map) -> pd.DataFrame:
     for i in keep:
         team, f = mp.defending[i], int(mp.frame[i])
         f0 = f - int(round(mp.since_loss[i] * FPS))
-        who = match.outfield(team)
-        who = who[~np.isnan(faced[team][f][who, 0])][:10]
+        who = mp.who[i][mp.who[i] >= 0]
         went = pressers(match, team, f0, f)
         now, then = faced[team][f][who], faced[team][f0][who]
         path = faced[team][f0:f + 1:2][:, who]
@@ -156,6 +155,23 @@ def _since_the_loss(match, mp, value_map) -> pd.DataFrame:
     return pd.DataFrame(rows).rename(columns={0: "y"}).dropna()
 
 
+def _needed_man(mp, value_map, spots) -> tuple:
+    """At the start of every possession: the worth of the run home that is worth most, the map
+    value of the other nine, and whether there were enough men to compare (six)."""
+    x, home = mp.rows, np.full(mp.rows.defenders.shape, np.nan)
+    for i, (team, who) in enumerate(zip(mp.defending, mp.who)):
+        here = who >= 0
+        home[i, here] = spots[team].at(x.ball[i])[0][np.searchsorted(spots[team].players, who[here])]
+    way = home - x.defenders
+    far = np.maximum(np.linalg.norm(way, axis=-1, keepdims=True), 1e-9)
+    end = x.defenders + way * np.minimum(1, HOME_SPEED * 3 / far)
+    known = value_map.supported(x.defenders, x.ball) & value_map.supported(end, x.ball)
+    worth = np.where(known, value_map.worth(x.defenders, end, x.ball), -np.inf)
+    value = np.nan_to_num(value_map.value(x.defenders, x.ball))
+    row, man, enough = np.arange(len(x)), worth.argmax(1), known.sum(1) >= 6
+    return np.where(enough, worth[row, man], 0), value.sum(1) - value[row, man], enough
+
+
 def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
     value_map = value_map or ValueMap.load()
     match = load_match(match_id)
@@ -172,20 +188,36 @@ def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
     held = np.column_stack([np.ones(len(x)), x.ball[:, 0], np.abs(x.ball[:, 1]),
                             np.nan_to_num(x.ball_speed), x.epv])
 
+    def both_left(rows, reading, *also):       # what the things held fixed do not explain
+        d = np.column_stack([held, *also])[rows]
+        return _residual(reading[rows], d), _residual(left[rows], d)
+
     def readings(since) -> dict:
         k = np.isfinite(left) & (since <= 10)
 
         def link(reading, *also):
-            d = np.column_stack([held, *also])[k]
-            return float(np.corrcoef(_residual(reading[k], d), _residual(left[k], d))[0, 1])
+            return float(np.corrcoef(*both_left(k, reading, *also))[0, 1])
 
         whole, head, pitch = link(defend + attack), link(count), link(control)
         return {"P1": whole, "S1": link(defend, attack), "S2": link(defend, behind, behind ** 2),
                 "S3": whole - pitch, "S4": whole - head, "headcount": head, "pitch_control": pitch,
                 "y": x.log_danger[k], "without": (base @ value_map.context_only)[k], "with": both[k]}
 
+    def one_man() -> dict:
+        price, others, enough = _needed_man(mp, value_map, spots)
+        k = np.isfinite(left) & enough
+        lost = k & (np.fmin(mp.since_loss, mp.since_cut) <= 10)
+        link = lambda *a: float(np.corrcoef(*both_left(*a))[0, 1])
+        x, y = both_left(k, price, attack, others)
+        return {"n": int(k.sum()), "link": link(k, price, attack, others),
+                "after a loss": link(lost, price, attack, others),
+                "men behind fixed": link(k, price, attack, others, behind, behind ** 2),
+                "size": float(100 * (x @ y) / (x @ x)), "price": x, "danger": 100 * y}
+
     return {"match": match_id, "since": _since_the_loss(match, mp, value_map),
-            "possessions": mp, "men": _men(match, losses),
+            "possessions": mp, "men": _men(match, losses), "one_man": one_man(),
+            "moments": len(np.unique((mp.frame - mp.since_loss * FPS)[
+                np.isfinite(left) & (mp.since_loss <= 10)].round())),
             "teams": [{"numbers": t["numbers"]}
                       for t in review_data(match, value_map, losses)["teams"]],
             "feet": {**readings(mp.since_loss), "runs": _runs_table(match, value_map, losses, spots, "feet")},
@@ -221,6 +253,30 @@ def _own_run(since: pd.DataFrame) -> list:
             for m in match.unique()]
 
 
+def _price_against_danger(parts: list[dict], bins: int = 6) -> list[dict]:
+    """The price of the one man against the danger that followed, in groups of equal size. Both
+    without what the ball, the attackers and the other nine explain. Range over the matches."""
+    x = np.concatenate([p["one_man"]["price"] for p in parts])
+    cuts, out = np.quantile(x, np.linspace(0, 1, bins + 1)[1:-1]), []
+    for b in range(bins):
+        inside = [np.digitize(p["one_man"]["price"], cuts) == b for p in parts]
+        s = summarise([p["one_man"]["danger"][k].mean() for p, k in zip(parts, inside)])
+        out.append({"price": float(x[np.digitize(x, cuts) == b].mean()),
+                    "danger": s["mean"], "low": s["low"], "high": s["high"]})
+    return out
+
+
+def _same_distance(runs: pd.DataFrame, far: float = 12.0) -> dict:
+    """Men at least `far` metres from home: how much closer the man whose run is worth most came
+    in three seconds, and how much closer the others came."""
+    key = runs.index.isin(runs.groupby(["match", "loss"]).offered.idxmax())
+    t = runs.assign(key=key)[runs.distance >= far]
+    per = t.groupby(["match", "key"]).closer.mean().unstack()
+    return {"men": int(t.key.sum()), "other_men": int((~t.key).sum()),
+            "closer": float(t[t.key].closer.mean()), "others_closer": float(t[~t.key].closer.mean()),
+            "difference": summarise(per[True] - per[False])}
+
+
 def _r2(y, p) -> float:
     return float(1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum())
 
@@ -248,8 +304,10 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
     share = lambda t: t.role.value_counts(normalize=True).round(3).to_dict()
     speed2, closer2 = _effort(later["runs"], "speed"), _effort(later["runs"], "closer")
     men, second = np.vstack([p["men"] for p in parts]), stack([p["possessions"] for p in parts]).rows
+    one = lambda k: summarise([p["one_man"][k] for p in parts], "+")
     return {
         "matches": list(map(int, matches)), "possessions_after_a_loss": plan["n"],
+        "losses_before_them": sum(p["moments"] for p in parts),
         "losses": int(runs.groupby(["match", "loss"]).ngroups), "runs": int(len(runs)),
         "r2": plan["r2"],
         "primary": {
@@ -280,6 +338,14 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
             "P2 speed follows distance (worth fixed)": summarise(speed2[1]),
             "P2 getting closer to home follows worth": summarise(closer2[0]),
             "P2 getting closer to home follows distance": summarise(closer2[1])},
+        "one_man": {
+            "possessions": sum(p["one_man"]["n"] for p in parts),
+            "The price of one man, the other nine fixed": one("link"),
+            "The same within 10 s of a loss": one("after a loss"),
+            "The same, men behind the ball fixed too": one("men behind fixed"),
+            "% more danger for each 1% of price": one("size"),
+            "curve": _price_against_danger(parts)},
+        "same_distance": _same_distance(pd.concat([runs, later["runs"]], ignore_index=True)),
         "five_metres_back": {"the map": five_metres_back(ValueMap.load(), men),
                              "a second map, learned on these matches only":
                              five_metres_back(ValueMap.fit(second), men)},
@@ -309,7 +375,13 @@ def as_text(result: dict) -> str:
     lines += ["", f"Run later, not in the plan: the same map after a pass was cut out "
               f"({later['possessions']} possessions, {later['losses']} losses)"]
     lines += [row(name, v) for name, v in later.items() if isinstance(v, dict) and "mean" in v]
-    lines += ["", "Run later, not in the plan: what five metres back are worth (% less danger)"]
+    one, far = result["one_man"], result["same_distance"]
+    lines += ["", f"Run later, not in the plan: the one man whose run home is worth most "
+              f"({one['possessions']} possessions)"]
+    lines += [row(name, v) for name, v in one.items() if isinstance(v, dict)]
+    lines += [f"  Men 12 m or more from home: he came {far['closer']:.1f} m closer in 3 s, the others "
+              f"{far['others_closer']:.1f} m",
+              "", "Run later, not in the plan: what five metres back are worth (% less danger)"]
     for name, part in result["five_metres_back"].items():
         lines.append(f"  {name}")
         lines += [f"    {where:24s} {v['worth']:+.2f} [{v['low']:+.2f}, {v['high']:+.2f}]   "

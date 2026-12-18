@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,7 +18,6 @@ import numpy as np
 import pandas as pd
 
 FPS = 10
-HOME = Path(os.environ.get("OTHERNINE_HOME", Path.home() / ".cache" / "othernine"))
 REVISION = "4340d274572876239c154c90bc507a9b3250a656"
 RAW = "https://raw.githubusercontent.com/SkillCorner/opendata/{rev}/data/matches/{id}/{name}"
 LIST = "https://raw.githubusercontent.com/SkillCorner/opendata/{rev}/data/matches.json"
@@ -32,12 +32,18 @@ TEST_MATCHES = (1874553, 1927964, 1959846, 1986691, 1996436, 2006363, 2007448, 2
                 2016236)
 
 
+class DataError(RuntimeError):
+    """The match data could not be found or fetched. The message says what to do."""
+
+
+def cache_dir() -> Path:
+    """Where downloads are kept: $OTHERNINE_HOME, else ~/.cache/othernine."""
+    return Path(os.environ.get("OTHERNINE_HOME") or Path.home() / ".cache" / "othernine")
+
+
 def data_dir() -> Path:
-    """$OTHERNINE_DATA, else ./data/opendata/data if it is there, else the download cache."""
-    if os.environ.get("OTHERNINE_DATA"):
-        return Path(os.environ["OTHERNINE_DATA"])
-    local = Path("data/opendata/data")
-    return local if (local / "matches").is_dir() else HOME / "data"
+    """The data folder of a local copy of SkillCorner Open Data ($OTHERNINE_DATA), else the cache."""
+    return Path(os.environ.get("OTHERNINE_DATA") or cache_dir() / "data")
 
 
 @dataclass
@@ -105,13 +111,8 @@ class Match:
         return np.asarray(xy, float) * sign.reshape((len(sign),) + (1,) * (np.ndim(xy) - 1))
 
 
-def list_matches(folder: Path | None = None) -> list[int]:
-    root = Path(folder or data_dir()) / "matches"
-    return sorted(int(p.name) for p in root.iterdir() if p.name.isdigit()) if root.is_dir() else []
-
-
-def match_list(folder: Path | None = None) -> list[dict]:
-    """The open matches: id, date, home and away."""
+def open_matches(folder: Path | None = None) -> list[dict]:
+    """The matches of SkillCorner Open Data: id, date, home and away."""
     target = Path(folder or data_dir()) / "matches.json"
     if not target.exists():
         _download(LIST.format(rev=REVISION), target)
@@ -122,19 +123,32 @@ def match_list(folder: Path | None = None) -> list[dict]:
 
 
 def _download(url: str, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": "othernine"})
-    with urllib.request.urlopen(request, timeout=60) as response, open(part, "wb") as out:
-        total, done = int(response.headers.get("Content-Length") or 0), 0
-        while chunk := response.read(1 << 20):
-            out.write(chunk)
-            done += len(chunk)
-            if total > 5e6 and sys.stderr.isatty():
-                print(f"\r  {target.name}: {done / 1e6:.0f} of {total / 1e6:.0f} MB",
-                      end="", file=sys.stderr)
-    if total > 5e6 and sys.stderr.isatty():
-        print(file=sys.stderr)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            total, done = int(response.headers.get("Content-Length") or 0), 0
+            show = total > 5e6 and sys.stderr.isatty()
+            with open(part, "wb") as out:
+                while chunk := response.read(1 << 20):
+                    out.write(chunk)
+                    done += len(chunk)
+                    if show:
+                        print(f"\r  {target.name}: {done / 1e6:.0f} of {total / 1e6:.0f} MB",
+                              end="", file=sys.stderr)
+            if show:
+                print(file=sys.stderr)
+    except urllib.error.HTTPError as error:
+        raise DataError(f"SkillCorner Open Data has no {target.name} ({error.code}). "
+                        "`othernine matches` lists the matches there are.") from error
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        raise DataError(f"Could not fetch {target.name}: {getattr(error, 'reason', error)}. Is there "
+                        "internet? Matches fetched before, and `othernine demo`, work without."
+                        ) from error
+    if total and done != total:
+        part.unlink()
+        raise DataError(f"The download of {target.name} stopped early. Please try again.")
     part.replace(target)
 
 
@@ -187,7 +201,7 @@ def load_match(match_id: int, folder: Path | None = None, cache: bool = True) ->
     ids = np.array([p["id"] for p in players])
 
     tracking_file = source / f"{match_id}_tracking_extrapolated.jsonl"
-    stored = HOME / "arrays" / f"{match_id}-{tracking_file.stat().st_size}.npz"
+    stored = cache_dir() / "arrays" / f"{match_id}-{tracking_file.stat().st_size}.npz"
     if cache and stored.exists():
         with np.load(stored) as z:
             arrays = {k: z[k] for k in z.files}

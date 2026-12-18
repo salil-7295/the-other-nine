@@ -56,6 +56,20 @@ def test_worth_is_the_same_on_the_other_wing(value_map):
                        value_map.worth(a * flip, b * flip, ball * flip))
 
 
+def test_one_moment_as_plain_numbers(value_map):
+    many = value_map.worth(np.array([[[20., 5.]]]), np.array([[[6., 3.]]]), np.array([[10., 12.]]))
+    one = value_map.worth([20, 5], [6, 3], ball=[10, 12])
+    assert np.ndim(one) == 0 and np.isclose(one, many[0, 0]) and value_map.supported([6, 3], [10, 12])
+    assert value_map.worth([[20, 5], [0, 0]], [[6, 3], [0, 0]], [10, 12]).shape == (2,)
+    assert value_map.worth_error([20, 5], [6, 3], [10, 12]) > 0
+
+
+@pytest.mark.parametrize("start, ball", [([1, 2, 3], [0, 0]), ([[1, 2]], [[0, 0]]), ([1, 2], 5)])
+def test_wrong_shapes_are_a_clear_error(value_map, start, ball):
+    with pytest.raises(ValueError, match="in metres"):
+        value_map.worth(start, start, ball)
+
+
 def test_players_add_up(value_map):
     d, a, ball = spots(30), spots(30), spots(30, 1)[:, 0]
     total, _ = value_map.adjustment(d, a, ball)

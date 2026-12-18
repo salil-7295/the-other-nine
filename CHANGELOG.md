@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.2.0 (18 December 2026)
+
+A new question and a new tool: what is each run home worth after the ball is lost?
+
+- A value map for defenders, learned on ten matches and tested on ten others.
+- `othernine review`: a match as one HTML page, with replay, "move a player", and clip lists (XML and CSV).
+- `othernine demo` (an invented match, no download), `matches`, `check` (recomputes every published number) and `fit` (learn your own map).
+- Experimental: tracking data from other providers through kloppy.
+- Replaces the team-shape measure of 0.1. It added almost nothing to counting the men behind the ball (see docs/method.md).
+
+## 0.1.0 (17 December 2026)
+
+- First version: distance of the team from its usual shape after losing the ball.

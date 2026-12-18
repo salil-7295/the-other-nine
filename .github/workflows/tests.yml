@@ -2,16 +2,21 @@ name: tests
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+        extras: [dev]
+        include:
+          - { os: macos-latest, python-version: "3.12", extras: dev }
+          - { os: ubuntu-24.04, python-version: "3.12", extras: "dev,kloppy" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install ".[dev]"
+      - run: pip install ".[${{ matrix.extras }}]"
       - run: pytest -q
       - run: othernine demo -o demo.html        # works after a plain install, without any download

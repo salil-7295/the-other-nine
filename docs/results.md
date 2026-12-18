@@ -1,10 +1,12 @@
 # Results
 
-Every number here comes from `othernine check -o docs/results.json`. The rules were written before the test: [analysis-plan.md](analysis-plan.md). The ten test matches were opened once, on 18 December 2026.
+Every number here comes from `othernine check -o docs/results.json`. The rules of the planned test were written first: [analysis-plan.md](analysis-plan.md).
+
+What the ten test matches were used for before: an earlier version of this project, which measured team shape, ran on all 20 matches. The map was not learned on the test matches, and they played no part in its form or in the rules. The planned test was run once, on 18 December 2026, with a script whose fingerprint was committed together with the plan. The same test was then rebuilt inside the package (`othernine check`) and gives the same numbers.
 
 ## The planned test
 
-710 opponent possessions and 288 losses in ten matches the map never saw. Each result is the mean of ten match values with a 95% range. The third column counts the matches above zero.
+710 opponent possessions after 320 losses for P1 and S1 to S4. 288 losses with enough men to compare for P2, S5 and S6. Each result is the mean of ten match values with a 95% range. The third column counts the matches above zero.
 
 | Question | Mean [95% range] | Matches above zero | p | Verdict by our own rule |
 |---|---|---|---|---|
@@ -29,9 +31,28 @@ In plain words:
 - **The map is not a better danger meter than simple ones.** On the ten fitting matches it beat both. On the test matches it did not. It ties with them, and it can say which man and where.
 - **S7 failed.** We cannot show that a man's extra effort lowers the danger that follows.
 
+There are 13 rows and no correction for that many. P1, the main question, would still just pass if its p value were multiplied by five, the rows of the two main questions. Two thresholds in the code are not in the plan: a loss counts for P2 only with at least six players who did not press, at least four of them on a spot the map knows.
+
 ## Looked at later, not in the plan
 
-After the test we widened the review to passes that were cut out, because a coach counts those as losses too. The map was not changed. 1882 possessions and 646 losses on the same ten matches:
+### Is the price of one man right?
+
+The planned test is about all twenty men together. The review names one man. So we asked, for 8,290 possessions of the ten test matches: take the man whose run home is worth most. Does his price go with the danger that followed, when the ball, the attackers **and the other nine defenders** are held fixed? The rule was written down before running it, and it was rehearsed on the fitting matches.
+
+| Question | Mean [95% range] | Matches above zero | p |
+|---|---|---|---|
+| The price of one man, the other nine fixed | +0.038 [+0.019, +0.057] | 9 of 10 | 0.001 |
+| The same within 10 s of a loss | +0.043 [+0.002, +0.083] | 8 of 10 | 0.041 |
+| The same, men behind the ball fixed too | +0.012 [-0.006, +0.030] | 7 of 10 | 0.169 |
+| % more danger for each 1% of price | +0.915 [+0.431, +1.399] | 9 of 10 | 0.002 |
+
+- **The size is about right.** For each 1% the map charges for him, the danger that followed was 0.9% higher (range 0.4 to 1.4).
+- **Most of it is whether he is behind the ball.** With the number of men behind the ball held fixed too, the link is no longer clear.
+- It is a link between positions and danger. It does not show that one run stops an attack.
+
+### After a pass that was cut out
+
+After the test we widened the review to passes that were cut out, because a coach counts those as losses too. The map was not changed. 1,882 possessions and 646 losses on the same ten matches:
 
 | Question | Mean [95% range] | Matches above zero | p |
 |---|---|---|---|
@@ -39,15 +60,17 @@ After the test we widened the review to passes that were cut out, because a coac
 | Defenders alone, attackers fixed | +0.12 [+0.04, +0.21] | 8 of 10 | 0.008 |
 | Defenders, men behind the ball fixed | +0.06 [0.00, +0.12] | 8 of 10 | 0.058 |
 | Map minus pitch control | 0.00 [-0.10, +0.09] | 7 of 10 | 0.951 |
-| Map minus headcount | +0.00 [-0.05, +0.06] | 5 of 10 | 0.863 |
+| Map minus headcount | 0.00 [-0.05, +0.06] | 5 of 10 | 0.863 |
 | Speed follows worth (distance fixed) | -0.06 [-0.08, -0.04] | 0 of 10 | < 0.001 |
 | Speed follows distance (worth fixed) | +0.26 [+0.22, +0.30] | 10 of 10 | < 0.001 |
 | Getting closer to home follows worth | +0.03 [-0.01, +0.07] | 8 of 10 | 0.096 |
 | Getting closer to home follows distance | +0.50 [+0.48, +0.52] | 10 of 10 | < 0.001 |
 
-So it still reads danger after a pass is cut out, less clearly, and there it adds little to the number of men behind the ball.
+So it still reads danger after a pass is cut out, less clearly, and there it does not clearly add to the number of men behind the ball.
 
-**What five metres back towards the own goal are worth**, by where the man is when the ball is lost:
+### What five metres back towards the own goal are worth
+
+By where the man is when the ball is lost:
 
 | | The map | A second map, learned on the test matches only |
 |---|---|---|
@@ -55,16 +78,21 @@ So it still reads danger after a pass is cut out, less clearly, and there it add
 | Up to 10 m behind it | +0.1% [-0.4, +0.6] | +0.4% [0.0, +0.9] |
 | Further back | -0.2% [-0.5, 0.0] | +0.1% [-0.1, +0.3] |
 
-Range: the map learned again without each of its matches.
+Range: the map learned again without each of its matches. Both maps show the same link between positions and danger. Neither tests what happens when a man is told to run.
 
-**What players did** in 813 open-play losses of these ten matches:
+### What players did
+
+In 813 open-play losses of these ten matches, balls lost at the feet and passes cut out together:
 
 - The run worth most belonged to a midfielder or a forward in 75% of losses.
 - He was 15.5 m from home when the ball was lost and 12.2 m three seconds later. He came 5 m or more closer in 34%, and less than 1 m in 28%.
+- He did not come back harder than others equally far out. Among men 12 m or more from home he came 4.4 m closer in three seconds, the others 4.5 m (difference per match -0.2 m, range -0.6 to +0.2).
 - 2.1 men per loss were ahead of the ball and did not press. 25% of them were level with the spot of the loss three seconds later.
 
 ## Read with care
 
 - Positions went with less danger. That is not proof that a run lowers it: players run harder when they see danger.
+- Part of "far from home, so he runs harder" is speed he already had when the ball was lost.
+- Home is an area. Even in good order a player is about 9 m away from it.
 - About a third of the positions are estimates, because the broadcast camera did not show the player.
 - Twenty matches, one league, one season.

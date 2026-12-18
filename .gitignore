@@ -1,4 +1,4 @@
-# SkillCorner data is never committed: fetch it with scripts/get_data.sh
+# SkillCorner data is never committed: the package fetches what it needs
 data/*
 !data/README.md
 outputs/
@@ -8,6 +8,7 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 *.egg-info/
-docs/slides/node_modules/
-qa/
-docs/slides/cache/
+docs/slides/
+dist/
+build/
+/*.html
