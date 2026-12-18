@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .io import FPS, Match, load_match
-from .losses import find_losses
+from .losses import find_losses, to_review
 from .roles import DEFENDERS, line_of, name_of
 from .runs import HOME_SPEED, SECONDS, loss_runs
 from .spots import UsualSpots, usual_spots
@@ -18,7 +18,8 @@ from .valuemap import ValueMap
 PAGE = Path(__file__).parent / "page"
 TYPICAL = Path(__file__).parent / "models" / "typical.json"
 BEFORE_S, AFTER_S, LONGEST_S, STEP = 2.0, 10.0, 16.0, 2   # replay: five pictures a second
-CAME_M, STAYED_M = 5.0, 1.0      # "came back": 5 m or more closer to home; "stayed": under 1 m
+CAME_M, STAYED_M = 5.0, 1.0      # "came back": 5 m or more closer to home; "did not": under 1 m
+FEWEST = 5                       # a loss with fewer players to compare is not shown
 
 
 def _decimetres(xy: np.ndarray) -> list:
@@ -36,11 +37,11 @@ def _seconds(clock: str) -> float:
 
 
 def _clock(clock: str, period: int) -> str:
-    """"46:12.3" in the first half -> "45+1:12", so a clip can never be looked up in the wrong half."""
-    seconds, full = int(_seconds(clock)), 45 * 60 * period
-    if seconds < full or period > 2:
-        return f"{seconds // 60:02d}:{seconds % 60:02d}"
-    return f"{45 * period}+{(seconds - full) // 60}:{seconds % 60:02d}"
+    """"46:12.3" -> "46:12", or "46:12 (1st)" in first-half stoppage time, so that nobody looks for
+    the clip in the wrong half."""
+    seconds = int(_seconds(clock))
+    stoppage = " (1st)" if period == 1 and seconds >= 45 * 60 else ""
+    return f"{seconds // 60:02d}:{seconds % 60:02d}{stoppage}"
 
 
 def _outcome(loss) -> str:
@@ -55,7 +56,7 @@ def _outcome(loss) -> str:
 
 def _moment(match: Match, loss, spots: UsualSpots, value_map: ValueMap, squad: dict) -> dict | None:
     runs = loss_runs(match, loss, spots, value_map)
-    if runs is None or runs.key is None:
+    if runs is None or (runs.priced & ~runs.pressed).sum() < FEWEST:
         return None
     f0, sign = int(loss.frame), match.attack_sign(loss.team_id, loss.period)
     first = max(0, f0 - int(BEFORE_S * FPS))
@@ -160,14 +161,15 @@ def _pair(moments: list[dict]) -> list[int] | None:
     return list(min(best)[1:]) if best else None
 
 
-def review_data(match: Match, value_map: ValueMap | None = None) -> dict:
+def review_data(match: Match, value_map: ValueMap | None = None, losses=None) -> dict:
+    """Everything the page shows, as plain lists and numbers."""
     value_map = value_map or ValueMap.load()
-    losses = find_losses(match)
+    losses = find_losses(match) if losses is None else losses
     teams = []
     for t in match.teams:
         spots, squad, moments = usual_spots(match, t), {}, []
         mine = losses[losses.team_id == t]
-        for loss in mine[mine.established].itertuples():
+        for loss in to_review(mine).itertuples():
             moment = _moment(match, loss, spots, value_map, squad)
             if moment:
                 moments.append(moment)
@@ -181,7 +183,8 @@ def review_data(match: Match, value_map: ValueMap | None = None) -> dict:
                          "coef": np.nan_to_num(spots.coef[where[p]], nan=0.0).round(4).tolist()
                          if np.isfinite(spots.coef[where[p]]).all() else None}
                         for i, p in enumerate(squad)],
-            "all_losses": int(len(mine)), "moments": moments,
+            "all_losses": int(len(mine)), "set_pieces": int(mine.set_piece.sum()),
+            "moments": moments,
             "numbers": team_numbers(moments, roles), "pair": _pair(moments)})
     meta = match.meta
     date = datetime.fromisoformat(meta["date_time"].replace("Z", "+00:00")) \

@@ -9,11 +9,13 @@ from .io import FPS, Match
 
 WINDOW_S = 10.0         # a loss is followed for this long
 DANGER_S = 8.0          # the opponent's best chance is looked for in this time
-SHOT_S = 20.0           # a shot counts if it ends the same attack within this time
-
-
+JUDGE_S = 3.0           # the runs home are judged over this time (runs.SECONDS)
+SHOT_S = 15.0           # a shot counts if it ends the same attack within this time
+SET_PIECE_S = 15.0      # this soon after a set piece nobody is where open play puts him
+SET_PIECE = "kick_off|goal_for|goal_against|corner|free_kick|penalty"   # a goal means a kick-off
 COLUMNS = ["match_id", "event_id", "period", "kind", "frame", "clock", "team_id", "player_id", "x",
-           "y", "window_s", "established", "won_back_s", "danger", "shot_s", "goal", "score"]
+           "y", "window_s", "established", "won_back_s", "danger", "shot_s", "goal", "score",
+           "set_piece"]
 
 
 def _true(column: pd.Series) -> pd.Series:
@@ -59,46 +61,50 @@ def find_losses(match: Match) -> pd.DataFrame:
     established    the opponent really took the ball (one of his possessions lasted a second or
                    ended in a pass); a loose ball won straight back is not a loss worth reviewing
     danger         highest EPV the opponent reached from possessions starting in the next 8 s
-    shot_s         seconds until the opponent's first shot in the same attack (up to 20 s), or NaN
+    shot_s         seconds until the opponent's first shot in the same attack (up to 15 s), or NaN
+    set_piece      True within 15 s of a kick-off, corner, free kick or penalty of either team
     """
     poss = possessions_of(match)
-    restarts = poss[poss.game_interruption_before.notna()].frame_start.to_numpy()
-    window, last_frame = int(WINDOW_S * FPS), len(match.frame) - 1
+    team, period, start, end = (poss[c].to_numpy() for c in ("team_id", "period", "frame_start",
+                                                             "frame_end"))
+    restart, last_frame = poss.game_interruption_before.notna().to_numpy(), len(match.frame) - 1
+    played = poss.duration.ge(1.0).to_numpy() | poss.end_type.eq("pass").to_numpy()
+    shot, epv = poss.end_type.eq("shot").to_numpy(), _number(poss.possession_epv_for_end).to_numpy()
+    goal = _true(poss.lead_to_goal).to_numpy() if "lead_to_goal" in poss else np.zeros(len(poss), bool)
+    kick_off = np.r_[True, np.diff(period) != 0][:len(poss)]
+    set_piece = kick_off | poss.game_interruption_before.astype(str).str.contains(SET_PIECE).to_numpy()
     rows = []
     for j, taker in _taken_from(poss):
-        loss, team, period = poss.loc[j], int(poss.team_id[j]), int(poss.period[j])
-        f0 = int(loss.frame_end) if taker is None else int(poss.frame_start[taker])
-        clock = loss.time_end if taker is None else poss.time_start[taker]
-        x, y = match.ball[f0] * match.attack_sign(team, period)
-        end = f0 + window
-        in_period = np.flatnonzero(match.period[f0:min(end, last_frame) + 1] == period)
-        last = f0 + (in_period[-1] if len(in_period) else 0)
-        later = restarts[restarts > f0]
-        dead = int(later[0]) if len(later) else last_frame
-        back = poss[(poss.team_id == team) & (poss.frame_start > f0)].head(1)
-        regain = None
-        if len(back) and pd.isna(back.game_interruption_before.iloc[0]):
-            regain = int(back.frame_start.iloc[0])
-            regain = regain if regain < dead else None
-        over = min(dead, last_frame if regain is None else regain)
-        stop = min(end, last, over)
-        them = poss[(poss.team_id != team) & (poss.frame_start >= f0) & (poss.period == period)]
-        theirs = them[them.frame_start <= stop]
-        near = theirs[theirs.frame_start <= f0 + DANGER_S * FPS]
-        shots = them[them.end_type.eq("shot") & (them.frame_start <= over)
-                     & (them.frame_end <= f0 + SHOT_S * FPS)]
-        goal = len(shots) and "lead_to_goal" in shots and _true(shots.lead_to_goal).any()
-        rows.append({
-            "match_id": match.match_id, "event_id": str(loss.event_id), "period": period,
-            "kind": "feet" if taker is None else "pass", "frame": f0, "clock": str(clock),
-            "team_id": team, "player_id": int(loss.player_id),
-            "x": float(x), "y": float(y), "window_s": (stop - f0) / FPS,
-            "established": bool(((theirs.duration >= 1.0) | theirs.end_type.eq("pass")).any()),
-            "won_back_s": (regain - f0) / FPS if regain is not None and regain <= end else np.nan,
-            "danger": _number(near.possession_epv_for_end).max(),
-            "shot_s": (int(shots.frame_end.iloc[0]) - f0) / FPS if len(shots) else np.nan,
-            "goal": bool(goal), "score": _score(loss)})
+        loss, t, f0 = poss.loc[j], int(team[j]), int(end[j] if taker is None else start[taker])
+        over = int(np.append(start[restart & (start > f0)], last_frame)[0])      # the ball is dead
+        back = np.flatnonzero((team == t) & (start > f0))[:1]
+        regain = int(start[back[0]]) if len(back) and not restart[back[0]] else None
+        regain = regain if regain is not None and regain < over else None
+        over = over if regain is None else regain
+        whistle = int(np.flatnonzero(match.period == period[j])[-1])
+        stop = min(f0 + int(WINDOW_S * FPS), over, whistle)
+        them = (team != t) & (start >= f0) & (period == period[j])
+        theirs = them & (start <= stop)
+        near = epv[theirs & (start <= f0 + DANGER_S * FPS)]
+        shots = np.flatnonzero(them & shot & (start <= over) & (end <= f0 + SHOT_S * FPS))
+        last_set = np.append(-1e9, start[set_piece & (start <= f0)])[-1]
+        x, y = match.ball[f0] * match.attack_sign(t, period[j])
+        rows.append((
+            match.match_id, str(loss.event_id), int(period[j]), "feet" if taker is None else "pass",
+            f0, str(loss.time_end if taker is None else poss.time_start[taker]), t,
+            int(loss.player_id), float(x), float(y), (stop - f0) / FPS, bool(played[theirs].any()),
+            (regain - f0) / FPS if regain is not None and regain <= f0 + WINDOW_S * FPS else np.nan,
+            np.nanmax(near) if np.isfinite(near).any() else np.nan,
+            (int(end[shots[0]]) - f0) / FPS if len(shots) else np.nan, bool(goal[shots].any()),
+            _score(loss), bool(f0 - last_set <= SET_PIECE_S * FPS)))
     return pd.DataFrame(rows, columns=COLUMNS).sort_values("frame", ignore_index=True)
+
+
+def to_review(losses: pd.DataFrame) -> pd.DataFrame:
+    """The losses in which a run home can be judged: open play, the opponent really had the ball,
+    and neither the ball came back nor a shot went off within three seconds."""
+    return losses[losses.established & ~losses.set_piece & (losses.window_s >= JUDGE_S)
+                  & ~(losses.shot_s <= JUDGE_S)]
 
 
 def _score(loss) -> str:

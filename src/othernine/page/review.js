@@ -12,8 +12,8 @@
   const player = (tm, r) => tm.players[r.p];
   const label = (tm, r) => `${player(tm, r).name}`;
   const last = m => (m.ball.length / 2 - 1 - m.t0) / FPS;
-  const keyOf = m => m.nine[m.key], closer = k => k.home_then - k.home_after, seen = m => keyOf(m).on_camera >= .5;
-  const did = k => { const d = closer(k); return d >= STAYED ? `came ${d.toFixed(0)} m closer` : d <= -STAYED ? `went ${(-d).toFixed(0)} m further away` : "stayed"; };
+  const keyOf = m => m.nine[m.key], closer = k => k.home_then - k.home_after, seen = m => keyOf(m).on_camera >= .67;
+  const did = k => { const d = closer(k); return d >= STAYED ? `came ${d.toFixed(0)} m closer` : d <= -STAYED ? `went ${(-d).toFixed(0)} m further away` : "did not come"; };
 
   // -- positions ---------------------------------------------------------------------------
   const at = (m, xy, t) => {
@@ -48,7 +48,7 @@
     if (from) out.push(`<path d="M${P(from)}L${P(h)}" stroke="${ACCENT}" stroke-width=".45" stroke-dasharray="1.3 1" fill="none"/>`);
     m.them.forEach((a, i) => { const p = at(m, a.xy, t); if (!p) return; const on = carry && carry[2] === i;
       out.push(`<circle cx="${p[0]}" cy="${-p[1]}" r="1.35" fill="#fff" stroke="${on ? "#15202b" : "#8b98a4"}" stroke-width="${on ? .6 : .35}"/>`); });
-    const order = m.nine.map((r, i) => i).sort((a, b) => (a === m.key) - (b === m.key)), spots = [];
+    const order = m.nine.map((r, i) => i).sort((a, b) => (a === m.key) - (b === m.key)), spots = []; let title = "";
     for (const i of order) {             // the run of the first three seconds
       const r = m.nine[i], s = at(m, r.xy, 0), e = at(m, r.xy, tt), p = o.moved && o.moved[i] || (old ? e : at(m, r.xy, t));
       if (!s || !p || t <= 0 || r.pressed) continue;
@@ -62,13 +62,13 @@
       const fill = isKey ? ACCENT : r.pressed ? "#9aa6b1" : MAN;
       out.push(`<circle cx="${p[0]}" cy="${-p[1]}" r="${isKey ? 1.9 : 1.6}" fill="${guess ? "#dfe5ea" : fill}" stroke="${guess ? fill : "#fff"}" stroke-width=".35" ${guess ? 'stroke-dasharray=".8 .5"' : ""}${o.pick === i ? ` style="stroke:#15202b;stroke-width:.6"` : ""}/>`);
       out.push(`<text x="${p[0]}" y="${-p[1] + .68}" text-anchor="middle" font-size="1.85" font-weight="700" fill="${guess ? "#22313f" : "#fff"}">${player(tm, r).n || ""}</text>`);
-      if (isKey) out.push(`<text x="${Math.min(Math.max(p[0], -46), 46)}" y="${-p[1] - 2.7}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(player(tm, r).name)}</text>`);
+      if (isKey) title = `<text x="${Math.min(Math.max(p[0], -46), 46)}" y="${-p[1] - 2.7}" text-anchor="middle" font-size="2.2" font-weight="700" fill="#15202b" stroke="#fff" stroke-width=".7" paint-order="stroke">${esc(player(tm, r).name)}</text>`;
     }
     if (ball) out.push(`<circle cx="${ball[0]}" cy="${-ball[1]}" r=".95" fill="#15202b" stroke="#fff" stroke-width=".35"/>`);
     const free = ([x, y]) => Math.min(...spots.map(q => Math.hypot(q[0] - x, q[1] - y)));     // the label goes where nobody stands
     const [lx, ly] = [[0, -3.4], [0, 3.2], [4.6, -.6], [-4.6, -.6]].map(d => [h[0] + d[0], h[1] + d[1]]).sort((a, b) => free(b) - free(a))[0];
     out.push(`<path d="M${h[0] - 1.5},${-h[1] + .2}l1.5-1.5 1.5 1.5v1.6h-3z" fill="#fff" stroke="${ACCENT}" stroke-width=".45" stroke-linejoin="round"/>`);
-    out.push(`<text x="${lx}" y="${-ly + .7}" text-anchor="middle" font-size="2.1" font-weight="650" fill="#b93d18" stroke="#fff" stroke-width=".7" paint-order="stroke">home</text>`);
+    out.push(`<text x="${lx}" y="${-ly + .7}" text-anchor="middle" font-size="2.1" font-weight="650" fill="#b93d18" stroke="#fff" stroke-width=".7" paint-order="stroke">home</text>`, title);
     svg.innerHTML = out.join("");
   };
   const heat = (m, t) => {
@@ -91,13 +91,16 @@
   const answer = () => {
     const n = team().numbers, y = D.typical, el = $("answer"), usual = (v, f = x => x) => y ? ` Usual: ${f(v)}.` : "";
     if (!n.losses) { el.innerHTML = `<p class="big">No loss in this match lasted long enough to review.</p>`; return; }
-    const low = n.upfield < n.losses / 2, c = low ? n.losses - n.upfield : n.upfield;
-    el.innerHTML = `<p class="big">In <b>${c} of ${n.losses}</b> losses the run home worth most belonged to a <b>${low ? "defender" : "midfielder or a forward"}</b>${low ? "" : ", not to a defender"}. On average he was <b>${n.home_then.toFixed(0)} m</b> from home when the ball was lost, and still <b>${n.home_after.toFixed(0)} m</b> away three seconds later.</p>` +
-      `<div class="facts"><div><b>${n.came} came, ${n.stayed} stayed</b><span>Of the ${n.losses} players whose run mattered most: 5 m or more closer to home in three seconds, or less than 1 m.${y ? ` Usual: ${share(y.came, 1)} come, ${share(y.stayed, 1)} stay.` : ""}</span></div>` +
-      `<div><b>${share(n.level, n.ahead)} got level</b><span>${(n.ahead / n.losses).toFixed(1)} players a loss were ahead of the ball and did not press. ${share(n.level, n.ahead)} of them were level with the spot where it was lost within three seconds.${y ? ` Usual: ${share(y.level, 1)}.` : ""}</span></div>` +
-      `<div><b>${n.shots} shot${n.shots === 1 ? "" : "s"}${n.goals ? `, ${n.goals} goal${n.goals === 1 ? "" : "s"}` : ""}</b><span>from the attack that followed a loss.${y ? ` Usual: ${(y.shots * n.losses).toFixed(0)} from this many losses.` : ""} Another ${team().all_losses - n.losses} losses are not here: the ball was won back or dead within three seconds, or nobody could be judged.</span></div></div>` +
-      `<p class="proof"><b>Can you trust the map?</b> It was learned on ten matches and tested once on ten others. There it still told more dangerous moments from less dangerous ones (8 of 10 matches), also when the number of men behind the ball was the same. It does not show that a run would have stopped an attack.</p>` +
+    const times = v => `${v} ${v === 1 ? "time" : "times"}`, M = team().moments, some = n.losses - n.came - n.stayed;
+    const first = sorted()[0], f = M[first], fk = keyOf(f), others = team().all_losses - n.losses - team().set_pieces;
+    el.innerHTML = `<p class="big">After ${n.losses} losses, the player whose run home was worth most <b>came back ${times(n.came)}</b> and <b>did not come ${times(n.stayed)}</b>.</p>` +
+      `<p class="small">Came back: at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""} <button type="button" id="first">Start with ${f.clock}, ${esc(label(team(), fk))}</button></p>` +
+      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far that player was from home, on average: when the ball was lost, and three seconds later.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
+      `<div><b>${share(n.level, n.ahead)} got level with the ball</b><span>${(n.ahead / n.losses).toFixed(1)} players a loss were ahead of the ball and did not press. This many were level with the spot where it was lost within three seconds.${y ? ` Usual: ${share(y.level, 1)}.` : ""} Those metres count most: behind the ball, running deeper adds next to nothing.</span></div>` +
+      `<div><b>${n.shots} shot${n.shots === 1 ? "" : "s"} against${n.goals ? `, ${n.goals} goal${n.goals === 1 ? "" : "s"}` : ""}</b><span>from the same attack, within 15 seconds of the loss.${y ? ` Usual: ${(y.shots * n.losses).toFixed(0)} from this many losses.` : ""} Not in this review: ${team().set_pieces} losses within 15 seconds of a set piece or kick-off, and ${others} that were over within three seconds or had too few players to compare.</span></div></div>` +
+      `<p class="proof"><b>Worth 5%</b> means about 5% less danger with him at home: a 4.0% chance of a goal becomes 3.8%. <b>Can you trust it?</b> The map behind it was learned on ten matches and tested once on ten others, after balls lost at a player's feet. It still told dangerous moments from quiet ones in 8 of those 10, and it added to simply counting the men behind the ball. After a pass that was cut out it is weaker. It does not prove that a run would have stopped an attack.</p>` +
       (D.match.synthetic ? `<p class="note">This is an invented match, made by the computer to show the page. The map behind it is the real one.</p>` : D.match.fitted ? `<p class="note">This match is one of the ten the map was learned on, so its numbers are a little flattered.</p>` : "");
+    $("first").onclick = () => { S.who = null; who(); list(); open(first, true); $("caption").scrollIntoView({ block: "center" }); };
   };
   const went = k => `He was ${k.home_then.toFixed(0)} m from home, then ${k.home_after.toFixed(0)} m.`;
   const pair = () => {
@@ -105,7 +108,7 @@
     const M = two.map(i => team().moments[i]), same = keyOf(M[0]).p === keyOf(M[1]).p;
     $("pairtitle").textContent = same ? `Two to show ${label(team(), keyOf(M[0]))}, side by side` : "Two to show side by side";
     $("two").innerHTML = two.map((i, j) => { const m = M[j], k = keyOf(m);
-      return `<figure><svg viewBox="-56 -37 112 74" role="img" aria-label="Three seconds after the loss at ${m.clock}"></svg><figcaption><span><strong>${j ? "He did not go" : "He went"}</strong> <span class="sub">${m.clock}, ${esc(label(team(), k))}</span><br>Run worth ${pct(k.offered)}. ${went(k)}</span><button type="button" data-i="${i}">Watch</button></figcaption></figure>`; }).join("");
+      return `<figure><svg viewBox="-56 -37 112 74" role="img" aria-label="Three seconds after the loss at ${m.clock}"></svg><figcaption><span><strong>${j ? "He did not come back" : "He came back"}</strong> <span class="sub">${m.clock}, ${esc(label(team(), k))}</span><br>Run worth ${pct(k.offered)}. ${went(k)}</span><button type="button" data-i="${i}">Watch</button></figcaption></figure>`; }).join("");
     two.forEach((i, j) => draw($("two").querySelectorAll("svg")[j], team(), M[j], SECONDS));
     $("two").querySelectorAll("button").forEach(b => b.onclick = () => { open(+b.dataset.i, true); $("caption").scrollIntoView({ block: "center" }); });
   };
@@ -124,8 +127,9 @@
   const who = () => {
     const by = new Map(); team().moments.forEach(m => { const k = keyOf(m), a = by.get(k.p) || []; a.push(k); by.set(k.p, a); });
     const avg = (a, f) => (a.reduce((s, k) => s + k[f], 0) / a.length).toFixed(0), a = by.get(S.who), man = a && team().players[S.who];
-    $("who").innerHTML = [...by].sort((a, b) => b[1].length - a[1].length).map(([p, a]) => `<button type="button" data-p="${p}" aria-pressed="${S.who === p}"><b>${esc(team().players[p].name)}</b><i>${a.length}</i></button>`).join("");
-    $("whosub").innerHTML = a ? `<b>${esc(man.name)}</b>, ${esc(man.position)}: the run worth most was his in ${a.length} ${a.length === 1 ? "loss" : "losses"}. On average ${avg(a, "home_then")} m from home, three seconds later ${avg(a, "home_after")} m. Players high up the pitch come up more often. That is their position, not a grade.` : "The number says in how many losses his run home was worth most. Pick a name to see only those.";
+    const back = p => ["GK", "CB", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "DM", "LDM", "RDM", "LM", "RM", "AM", "LW", "RW", "LF", "RF", "CF"].indexOf(team().players[p].role);
+    $("who").innerHTML = [...by].sort((a, b) => back(a[0]) - back(b[0])).map(([p, a]) => `<button type="button" data-p="${p}" aria-pressed="${S.who === p}"><b>${esc(team().players[p].name)}</b><i>${a.length}</i></button>`).join("");
+    $("whosub").innerHTML = a ? `<b>${esc(man.name)}</b>, ${esc(man.position)}: the run worth most was his in ${a.length} ${a.length === 1 ? "loss" : "losses"}. On average ${avg(a, "home_then")} m from home, three seconds later ${avg(a, "home_after")} m. Players high up the pitch come up more often. That is their position, not a grade.` : "From the back to the front. The number says in how many losses his run home was worth most. Pick a name to see only those.";
     $("who").querySelectorAll("button").forEach(b => b.onclick = () => { S.who = S.who === +b.dataset.p ? null : +b.dataset.p; S.all = false; who(); dots(); list(); const s = sorted(); if (!s.includes(S.i)) open(s[0], false); });
   };
   const dots = () => {                   // every loss: how much the run was worth, and how much closer he got
@@ -136,7 +140,7 @@
     for (let v = 2; v < top; v += 2) out.push(`<path d="M${L} ${y(v)}H${W - R}" stroke="#edf0f3"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`);
     [-10, -5, 0, 5, 10, 15].forEach(v => out.push(`<text x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v > 0 ? "+" : ""}${v}</text>`));
     out.push(`<path d="M${L} ${H - B}H${W - R}" stroke="#cdd5db"/><path d="M${x(0)} ${T - 10}V${H - B}" stroke="#cdd5db"/>`,
-      `<text x="${L + 6}" y="${T + 3}" class="strong">worth a lot, and he stayed</text><text x="${W - R}" y="${T + 3}" text-anchor="end" class="strong">${small ? "he came" : "worth a lot, and he came"}</text>`,
+      `<text x="${L + 6}" y="${T + 3}" class="strong">worth a lot, and he did not come</text><text x="${W - R}" y="${T + 3}" text-anchor="end" class="strong">${small ? "he came" : "worth a lot, and he came"}</text>`,
       `<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle">metres closer to home after three seconds</text><text x="2" y="${T - 13}">${small ? "worth" : "run worth"}</text>`);
     M.map((m, i) => i).sort((a, b) => (a === S.i) - (b === S.i)).forEach(i => { const m = M[i], k = keyOf(m), on = S.who == null || k.p === S.who, cur = i === S.i, c = cur ? ACCENT : m.shot ? "#15202b" : "#8b98a4";
       out.push(`<circle data-i="${i}" cx="${x(closer(k))}" cy="${y(k.offered)}" r="${cur ? 8 : 5.5}" fill="${seen(m) ? c : "#fff"}" stroke="${seen(m) ? "#fff" : c}" stroke-width="${seen(m) ? 1.5 : 1.8}" opacity="${on ? 1 : .13}"/>`); });
@@ -149,8 +153,8 @@
     const top = Math.max(4, ...rows.map(([r]) => r.offered + 2.262 * (r.offered_se || 0))), X = v => 100 * Math.min(Math.max(v, 0), top) / top;
     const off = m.nine.filter(r => !r.pressed && !r.priced), press = m.nine.filter(r => r.pressed);
     $("nine").innerHTML = `<h3>What each run home was worth</h3><p class="sub">When the ball was lost, in % less danger</p>` + rows.map(([r, i]) => { const p = player(tm, r), lo = r.offered - 2.262 * r.offered_se, hi = r.offered + 2.262 * r.offered_se;
-      return `<button type="button" class="man${i === m.key ? " key" : ""}" data-i="${i}" aria-pressed="${S.pick === i}" title="${esc(p.name)}: ${pct(r.offered)}, range ${pct(lo)} to ${pct(hi)}"><span class="no">${p.n || ""}</span><span class="name">${esc(p.name)}</span><span class="val">${r.offered < .05 ? "0%" : pct(r.offered)}</span><svg viewBox="0 0 100 9" preserveAspectRatio="none"><rect y="1" width="100" height="7" fill="#eef2f4"/><rect y="1" width="${X(r.offered)}" height="7" fill="${i === m.key ? ACCENT : "#8b98a4"}"/><path d="M${X(lo)} 4.5H${X(hi)}" stroke="#15202b" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><span class="det">${esc(p.position)}, ${r.home_then < 3 ? "already home" : `${r.home_then.toFixed(0)} m away, then ${r.home_after.toFixed(0)} m`}${r.on_camera < .5 ? ". Off camera" : ""}</span></button>`; }).join("") +
-      `<p class="rest">${press.length ? `Went to the ball: ${press.map(r => esc(player(tm, r).name)).join(", ")}. ` : "Nobody went to the ball in three seconds. "}${off.length ? `Too little data to judge: ${off.map(r => esc(player(tm, r).name)).join(", ")}.` : ""}</p>`;
+      return `<button type="button" class="man${i === m.key ? " key" : ""}" data-i="${i}" aria-pressed="${S.pick === i}" title="${esc(p.name)}: ${pct(r.offered)}, range ${pct(lo)} to ${pct(hi)}"><span class="no">${p.n || ""}</span><span class="name">${esc(p.name)}</span><span class="val">${r.offered < .05 ? "0%" : pct(r.offered)}</span><svg viewBox="0 0 100 9" preserveAspectRatio="none"><rect y="1" width="100" height="7" fill="#eef2f4"/><rect y="1" width="${X(r.offered)}" height="7" fill="${i === m.key ? ACCENT : "#8b98a4"}"/><path d="M${X(lo)} 4.5H${X(hi)}" stroke="#15202b" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><span class="det">${esc(p.position)}, ${r.home_then < 3 ? "already home" : `${r.home_then.toFixed(0)} m away, then ${r.home_after.toFixed(0)} m`}${r.on_camera < .67 ? ". Off camera" : ""}</span></button>`; }).join("") +
+      `<p class="rest">${press.length ? `Went to the ball: ${press.map(r => esc(player(tm, r).name)).join(", ")}. ` : "Nobody went to the ball in three seconds. "}${off.length ? `Not judged: ${off.map(r => esc(player(tm, r).name)).join(", ")}. The map has few examples of a man where they stood, or they played too little to have a usual spot.` : ""}</p>`;
     $("nine").querySelectorAll("button").forEach(b => b.onclick = () => { S.pick = S.pick === +b.dataset.i ? null : +b.dataset.i; nine(); frame(); });
   };
   const caption = () => { const m = moment(), by = m.kind === "pass" ? `${esc(m.lost_by.name)}'s pass was cut out` : `${esc(m.lost_by.name)} lost the ball`;
@@ -164,6 +168,7 @@
       const w = Engine.worth(MAP, moved.map(i => [at(m, m.nine[i].xy, S.t), S.moved[i]]), b), less = w.mean >= 0;
       el.innerHTML = `With ${names} there: <b>${pct(full(w.mean))} ${less ? "less" : "more"} danger</b> than where ${moved.length > 1 ? "they" : "he"} really ${moved.length > 1 ? "were" : "was"} (range ${pct(full(less ? w.low : w.high))}${(less ? w.low : -w.high) < 0 ? " the other way" : ""} to ${pct(full(less ? w.high : w.low))}). The attackers stay where they are. It is what such positions went with in ten other matches, not a forecast.`; return;
     }
+    if (S.heat) { el.innerHTML = `<b>The darker the orange, the more a man there helps</b> with the ball where it is now: up to ${(-100 * Math.min(...MAP.defend) * 1.1).toFixed(0)}% less danger than no man there. White: he helps little or not at all. Grey: too few examples.`; return; }
     const k = keyOf(m), name = `<b>${esc(label(team(), k))}</b>`, lost = ballAt(m, 0), t = Math.min(S.t, SECONDS);
     if (S.t <= 0.05 || !b || !lost) { el.innerHTML = `${name} has the run home that is worth most here: about <b>${pct(k.offered)} less danger</b>. The dashed line is that run.`; return; }
     const now = at(m, k.xy, S.t), h = [k.home[0] / 10, k.home[1] / 10], free = m.nine.filter(r => !r.pressed && r.priced), w = Engine.worth(MAP, free.map(r => [at(m, r.xy, 0), at(m, r.xy, t)]).filter(q => q[0] && q[1]), lost);
@@ -209,13 +214,13 @@
   addEventListener("resize", () => team().moments.length && dots());
   // -- the clips for a video tool: five seconds before each loss to twelve after -------------
   const typed = id => { const v = $(id).value.trim(); return v && /^[\d:.]+$/.test(v) ? v.split(":").reduce((a, x) => a * 60 + +x, 0) : null; };
-  const clips = () => { const k1 = typed("k1") ?? 0, k2 = typed("k2");
-    return listed().map(i => { const m = team().moments[i], k = keyOf(m), p = player(team(), k), at0 = m.period === 2 && k2 != null ? k2 + m.seconds - 2700 : k1 + m.seconds;
-      return { start: Math.max(at0 - 5, 0), end: at0 + 12, labels: { "Clock": m.clock, "Lost by": m.lost_by.name, "How": m.kind === "pass" ? "pass cut out" : "lost at his feet", "Run worth most": p.name, "Position": p.position, "Worth (% less danger)": k.offered.toFixed(1), "Metres from home at the loss": k.home_then.toFixed(0), "Metres from home after 3 s": k.home_after.toFixed(0), "What he did": did(k), "On camera": seen(m) ? "yes" : "no", "What happened": m.outcome } }; }).sort((a, b) => a.start - b.start); };
+  const clips = () => { const k1 = typed("k1"), k2 = typed("k2");
+    return listed().map(i => team().moments[i]).sort((a, b) => clockOf(a) - clockOf(b)).map(m => { const k = keyOf(m), p = player(team(), k), kick = m.period === 2 ? k2 : k1, at0 = kick == null ? null : kick + m.seconds - 2700 * (m.period === 2);
+      return { start: at0 == null ? null : Math.max(at0 - 5, 0), end: at0 == null ? null : at0 + 12, labels: { "Clock": m.clock, "Lost by": m.lost_by.name, "How": m.kind === "pass" ? "pass cut out" : "lost at his feet", "Run worth most": p.name, "Position": p.position, "Worth (% less danger)": k.offered.toFixed(1), "Metres from home at the loss": k.home_then.toFixed(0), "Metres from home after 3 s": k.home_after.toFixed(0), "What he did": did(k), "On camera": seen(m) ? "yes" : "no", "What happened": m.outcome } }; }); };
   const timeline = () => Engine.timeline(`${team().name}: run home worth most`, clips()), sheet = () => Engine.sheet(clips());
   const save = (text, type, ending) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = `clips-${D.match.id}-${team().name.replace(/\W+/g, "-")}.${ending}`; a.click(); URL.revokeObjectURL(a.href); };
   $("csv").onclick = () => save("\ufeff" + sheet(), "text/csv", "csv");
-  $("xml").onclick = () => save(timeline(), "text/xml", "xml");
+  $("xml").onclick = () => { const need = clips().some(c => c.start == null), box = typed("k1") == null ? $("k1") : $("k2"); $("need").hidden = !need; if (need) box.focus(); else save(timeline(), "text/xml", "xml"); };
 
   const M = D.match, score = M.score[0] == null ? " v " : ` ${M.score[0]}\u2013${M.score[1]} `;
   $("match").textContent = `${M.home}${score}${M.away}${M.date ? ", " + M.date : ""}`;

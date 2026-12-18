@@ -10,7 +10,7 @@
 <header>
   <p class="eyebrow">The other nine <span id="match"></span></p>
   <h1>Worth the run?</h1>
-  <p class="lead">You lose the ball. Usually one or two players go and press it. Of the others, whose run home matters most, and did he make it?</p>
+  <p class="lead">You lose the ball. Usually one or two players go and press it. Of the others, whose run home matters most, and did he make it? Home is his usual spot when his team defends in order.</p>
   <div class="teams" id="teams" role="tablist" aria-label="Team that lost the ball"></div>
 </header>
 <main>
@@ -65,13 +65,14 @@
       <label>Second half starts at <input id="k2" placeholder="1:02:30" inputmode="numeric" size="7"></label>
       <button id="xml" type="button" class="solid">Timeline file (XML)</button>
       <button id="csv" type="button">Spreadsheet (CSV)</button>
+      <p id="need" class="note" role="alert" hidden>Type where both halves start in your video first, like 1:02:30. Otherwise the clips would start in the wrong place.</p>
     </div>
   </section>
   <section class="read">
     <div>
       <h2>How to read it</h2>
-      <p><b>Home</b> is where a player usually stands when his team defends in order and the ball is in that spot. It is learned from his own team in this match.</p>
-      <p><b>Worth 4%</b> means this: in ten other matches, when a man stood at the end of that run and not at its start, the danger was about 4% lower. Danger is the best scoring chance the opponent reached in the next eight seconds. So a 5.0% chance of a goal becomes 4.8%. One man rarely changes more. Five men do.</p>
+      <p><b>Home</b> moves with the ball. It is where this player usually stands with the ball in that spot, learned from his own team's organised defending in this match.</p>
+      <p><b>Worth 5%</b> means this: in ten other matches, when a man stood at the end of that run and not at its start, the danger was about 5% lower. Danger is the best scoring chance the opponent reached in the next eight seconds. One man rarely changes more. Five men do.</p>
       <p><b>The run that matters most</b> is judged at the moment the ball is lost, with only what the player could know then: a firm run home for three seconds, with the ball where it was lost. Players high up the pitch have the most to give, so it is often a midfielder or a forward.</p>
       <p><b>Players who went to press the ball</b> are not judged.</p>
     </div>

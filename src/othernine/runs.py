@@ -11,11 +11,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from .io import FPS, Match
-from .losses import pressers
+from .losses import JUDGE_S, pressers
 from .spots import UsualSpots
 from .valuemap import ValueMap
 
-SECONDS = 3.0             # the window in which a run home is judged
+SECONDS = JUDGE_S         # the window in which a run home is judged
 HOME_SPEED = 5.0          # m/s: a firm run, not a sprint
 
 

@@ -46,8 +46,8 @@ def test_the_pair_is_alike(data):
 
 
 def test_the_clock_names_the_half():
-    assert _clock("09:05.9", 1) == "09:05" and _clock("46:12.3", 1) == "45+1:12"
-    assert _clock("46:12.3", 2) == "46:12" and _clock("93:04.0", 2) == "90+3:04"
+    assert _clock("09:05.9", 1) == "09:05" and _clock("46:12.3", 1) == "46:12 (1st)"
+    assert _clock("46:12.3", 2) == "46:12" and _clock("93:04.0", 2) == "93:04"
 
 
 def test_wide_midfielders_are_midfielders():

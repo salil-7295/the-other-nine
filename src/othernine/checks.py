@@ -1,4 +1,4 @@
-"""Recompute every number of docs/analysis-plan.md on the ten test matches with the frozen map."""
+"""Recompute every number of docs/analysis-plan.md and docs/results.md with the frozen map."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ import pandas as pd
 
 from .baselines import baseline_reading, load_baselines, men_behind_ball, pitch_control
 from .io import FPS, TEST_MATCHES, load_match
-from .losses import find_losses, pressers
-from .possessions import match_possessions
-from .roles import DEFENDERS, line_of
+from .losses import find_losses, pressers, to_review
+from .possessions import match_possessions, stack
+from .review import review_data, typical_numbers
+from .roles import line_of
 from .runs import HOME_SPEED, loss_runs
 from .spots import usual_spots
-from .valuemap import ValueMap, context
+from .valuemap import ValueMap, context, kernels
 
 
 
@@ -56,11 +57,9 @@ def _residual(v, design):
 
 
 # -- one match --------------------------------------------------------------------------------
-def _runs_table(match, value_map, kind: str) -> pd.DataFrame:
+def _runs_table(match, value_map, losses, spots, kind: str) -> pd.DataFrame:
     """One row per priced non-presser and loss: worth of his run home, distance, effort."""
-    losses = find_losses(match)
     losses = losses[losses.kind == kind]
-    spots = {t: usual_spots(match, t) for t in match.teams}
     rows = []
     for loss in losses[losses.established].itertuples():
         r = loss_runs(match, loss, spots[loss.team_id], value_map)
@@ -83,6 +82,44 @@ def _runs_table(match, value_map, kind: str) -> pd.DataFrame:
                          r.start[i, 0] - r.end[i, 0], seen[i]))
     return pd.DataFrame(rows, columns=["match", "loss", "player", "role", "offered", "distance",
                                        "speed", "closer", "back", "seen"])
+
+
+def _men(match, losses) -> np.ndarray:
+    """Everybody who does not press, at each reviewed loss: x, y, and where the ball was lost."""
+    rows = []
+    for loss in to_review(losses).itertuples():
+        f, sign = int(loss.frame), match.attack_sign(loss.team_id, loss.period)
+        who = match.outfield(loss.team_id)
+        went = pressers(match, loss.team_id, f, f + 3 * FPS)
+        rows += [(*(match.pos[f, p].astype(float) * sign), loss.x, loss.y) for p in who
+                 if int(match.player_ids[p]) not in went]
+    men = np.array(rows)
+    return men[np.isfinite(men).all(1)]
+
+
+def five_metres_back(value_map: ValueMap, men: np.ndarray) -> dict:
+    """What a man's next five metres towards his own goal are worth, by how far ahead of the ball
+    he is. Range: the map learned again without each of its matches."""
+    start, ball = men[:, :2], men[:, 2:]
+    end = start - [5.0, 0.0]
+    known = (value_map.supported(start[:, None], ball) & value_map.supported(end[:, None], ball))[:, 0]
+    start, end, ball = start[known & (end[:, 0] > -52.5)], end[known & (end[:, 0] > -52.5)], \
+        ball[known & (end[:, 0] > -52.5)]
+    near = lambda p: kernels(p[:, None], ball, value_map.centres, value_map.width)[:, 0]
+    change, ahead, n = near(start) - near(end), start[:, 0] - ball[:, 0], len(value_map.defend_loo)
+
+    def worth(rows):
+        move = change[rows].mean(0)
+        each = 100 * value_map.defend_loo @ move
+        half = _t_quantile(n - 1) * np.sqrt((n - 1) / n * ((each - each.mean()) ** 2).sum())
+        mean = float(100 * move @ value_map.defend)
+        return {"men": int(rows.sum()), "worth": mean, "low": mean - half, "high": mean + half}
+
+    bins = [(a, (ahead >= a) & (ahead < a + 5)) for a in range(-35, 25, 5)]
+    return {"ahead of the ball": worth(ahead > 0),
+            "up to 10 m behind it": worth((ahead <= 0) & (ahead > -10)),
+            "further back": worth(ahead <= -10),
+            "curve": [{"ahead_m": a + 2.5, **worth(k)} for a, k in bins if k.sum() >= 60]}
 
 
 def _since_the_loss(match, mp, value_map) -> pd.DataFrame:
@@ -122,7 +159,8 @@ def _since_the_loss(match, mp, value_map) -> pd.DataFrame:
 def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
     value_map = value_map or ValueMap.load()
     match = load_match(match_id)
-    mp = match_possessions(match)
+    mp, losses = match_possessions(match), find_losses(match)
+    spots = {t: usual_spots(match, t) for t in match.teams}
     x, frozen = mp.rows, load_baselines()
     base = context(x.ball, x.ball_speed, x.epv)
     defend, attack = value_map.adjustment(x.defenders, x.attackers, x.ball)
@@ -147,8 +185,11 @@ def check_match(match_id: int, value_map: ValueMap | None = None) -> dict:
                 "y": x.log_danger[k], "without": (base @ value_map.context_only)[k], "with": both[k]}
 
     return {"match": match_id, "since": _since_the_loss(match, mp, value_map),
-            "feet": {**readings(mp.since_loss), "runs": _runs_table(match, value_map, "feet")},
-            "pass": {**readings(mp.since_cut), "runs": _runs_table(match, value_map, "pass")}}
+            "possessions": mp, "men": _men(match, losses),
+            "teams": [{"numbers": t["numbers"]}
+                      for t in review_data(match, value_map, losses)["teams"]],
+            "feet": {**readings(mp.since_loss), "runs": _runs_table(match, value_map, losses, spots, "feet")},
+            "pass": {**readings(mp.since_cut), "runs": _runs_table(match, value_map, losses, spots, "pass")}}
 
 
 # -- all matches ------------------------------------------------------------------------------
@@ -206,6 +247,7 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
     rest = runs.drop(top.index)
     share = lambda t: t.role.value_counts(normalize=True).round(3).to_dict()
     speed2, closer2 = _effort(later["runs"], "speed"), _effort(later["runs"], "closer")
+    men, second = np.vstack([p["men"] for p in parts]), stack([p["possessions"] for p in parts]).rows
     return {
         "matches": list(map(int, matches)), "possessions_after_a_loss": plan["n"],
         "losses": int(runs.groupby(["match", "loss"]).ngroups), "runs": int(len(runs)),
@@ -238,6 +280,10 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
             "P2 speed follows distance (worth fixed)": summarise(speed2[1]),
             "P2 getting closer to home follows worth": summarise(closer2[0]),
             "P2 getting closer to home follows distance": summarise(closer2[1])},
+        "five_metres_back": {"the map": five_metres_back(ValueMap.load(), men),
+                             "a second map, learned on these matches only":
+                             five_metres_back(ValueMap.fit(second), men)},
+        "review": typical_numbers([t for p in parts for t in p["teams"]]),
         "key_man": {
             "line": share(top), "line_of_all_runs": share(runs),
             "speed": float(top.speed.mean()), "speed_of_the_others": float(rest.speed.mean()),
@@ -246,8 +292,10 @@ def run_checks(matches=TEST_MATCHES, jobs: int = 4) -> dict:
 
 
 def as_text(result: dict) -> str:
+    seen = set(result["matches"]) & set(ValueMap.load().info["matches"])
     lines = [f"{result['possessions_after_a_loss']} possessions and {result['losses']} losses in "
-             f"{len(result['matches'])} matches the map never saw", "",
+             f"{len(result['matches'])} matches "
+             + ("the map was LEARNED on (not a test)" if seen else "the map never saw"), "",
              f"{'':46s} mean of matches [95% range]        sign   verdict"]
     verdict = {None: "reported only", True: "confirmed", False: "NOT confirmed"}
 
@@ -261,9 +309,14 @@ def as_text(result: dict) -> str:
     lines += ["", f"Run later, not in the plan: the same map after a pass was cut out "
               f"({later['possessions']} possessions, {later['losses']} losses)"]
     lines += [row(name, v) for name, v in later.items() if isinstance(v, dict) and "mean" in v]
-    k = result["key_man"]
-    back = sum(k["line"].get(name, 0) for name in DEFENDERS)
-    lines += ["", f"The run worth most belongs to a midfielder or forward in {1 - back:.0%} of "
-              f"losses. He runs at {k['speed']:.2f} m/s, the others at "
-              f"{k['speed_of_the_others']:.2f}."]
+    lines += ["", "Run later, not in the plan: what five metres back are worth (% less danger)"]
+    for name, part in result["five_metres_back"].items():
+        lines.append(f"  {name}")
+        lines += [f"    {where:24s} {v['worth']:+.2f} [{v['low']:+.2f}, {v['high']:+.2f}]   "
+                  f"{v['men']} men" for where, v in part.items() if where != "curve"]
+    r = result["review"]
+    lines += ["", f"What happened in {r['losses']} losses (both kinds): the run worth most belonged to "
+              f"a midfielder or forward in {r['upfield']:.0%}. He was {r['home_then']} m from home, "
+              f"then {r['home_after']} m; {r['came']:.0%} came 5 m or more, {r['stayed']:.0%} stayed. "
+              f"Of the {r['ahead']:.1f} men ahead of the ball, {r['level']:.0%} got level in 3 s."]
     return "\n".join(lines)
