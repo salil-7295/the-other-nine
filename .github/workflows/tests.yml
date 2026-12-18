@@ -1,22 +1,28 @@
 name: tests
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
+    name: Python ${{ matrix.python-version }}, ${{ matrix.os }}${{ matrix.note }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         extras: [dev]
         include:
           - { os: macos-latest, python-version: "3.12", extras: dev }
-          - { os: ubuntu-24.04, python-version: "3.12", extras: "dev,kloppy" }
+          - { os: windows-latest, python-version: "3.10", extras: dev }
+          - { os: windows-latest, python-version: "3.13", extras: dev }
+          - { os: ubuntu-24.04, python-version: "3.12", extras: "dev,kloppy", note: ", kloppy" }
+          - { os: ubuntu-24.04, python-version: "3.10", extras: dev, oldest: "numpy==1.24.* pandas==2.0.*", note: ", oldest libraries" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install ".[${{ matrix.extras }}]"
+      - run: pip install ".[${{ matrix.extras }}]" ${{ matrix.oldest }}
       - run: pytest -q
       - run: othernine demo -o demo.html        # works after a plain install, without any download
