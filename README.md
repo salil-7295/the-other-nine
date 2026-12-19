@@ -25,8 +25,9 @@ Python 3.10 or newer, in a clean environment:
 ```bash
 python -m venv env && source env/bin/activate    # Windows: env\Scripts\activate
 pip install git+https://github.com/salil-7295/the-other-nine
-othernine demo --open              # the invented match, no download
-othernine review 1996436 --open    # the match above, 90 MB once
+othernine demo --open              # invented match, no download
+othernine review 1996436 --open    # the match above: real data, 90 MB once
+othernine matches                  # lists all 20 real matches
 othernine check                    # my test, 900 MB once, then two minutes
 ```
 
@@ -69,7 +70,7 @@ Every test, including the ones that failed: [docs/results.md](docs/results.md).
 
 ## Before you trust it
 
-It doesn't know your plan. Maybe your striker was told to stay up. Even in good order, players are about 9 m from home. More than a third of the positions are estimates, marked on the page. One league, 20 matches. So a number is a reason to open the clip.
+It doesn't know your plan. Maybe your striker was told to stay up. Even in good order, players are about 9 m from home. More than a third of the positions are estimates, marked on the page. One league, 20 matches.
 
 ## Build on it
 
@@ -82,7 +83,7 @@ value_map = ValueMap.load()
 value_map.worth([20, 5], [6, 3], ball=[10, 12])     # 4.2: about 4% less danger
 ```
 
-Other tracking data: load it with [kloppy](https://kloppy.pysport.org), and list your own losses (experimental):
+Your own match? [What the data needs](docs/your-data.md). Other providers come in through [kloppy](https://kloppy.pysport.org) (experimental):
 
 ```python
 from othernine.adapters import from_kloppy      # pip install kloppy
