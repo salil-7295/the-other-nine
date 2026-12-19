@@ -2,21 +2,21 @@
 
 **"Everybody back!" Every coach has shouted it. But whose run did you really need, and did he make it?**
 
+![A coach shouts. One real player, twice: he comes back, he does not](docs/figures/everybody-back.png)
+
 Every time a team loses the ball, `othernine` works out how much each player's run home is worth. It names who was needed most, and shows if he came. One match becomes one HTML page that works offline.
 
 **[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match)
 
+## One player, two moments
+
+The picture shows a real match. Minute 16, Macarthur FC lose the ball. One man presses. Of the other nine, the right winger's run matters most. With him back home, the map reads 4.6% less danger. The next best run is worth 1.9%. He goes: 15 m from home, then 6 m three seconds later.
+
+Minute 41, a similar run, worth 3.3%. This time 14 m, then 13 m.
+
 ## Why I made this
 
 When I watch La Liga or the Premier League, the camera follows the man chasing the ball. I look at the other nine. Some of their runs seem vital, some don't. I work in analytics and I love football, so I wanted to find out which, and give a coach a name and a clip instead of a shout.
-
-## One player, two moments
-
-![A real review: the same player, twice in one half](docs/figures/review.png)
-
-Auckland FC v Macarthur FC, minute 16. Macarthur lose the ball. One man presses. Of the other nine, the right winger's run matters most. With him back home, the map reads 4.6% less danger. The next best run is worth 1.9%. He goes: 15 m from home, then 6 m three seconds later.
-
-Minute 41, a similar run, worth 3.3%. This time 14 m, then 13 m.
 
 ## Try it
 
