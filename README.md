@@ -54,24 +54,22 @@ I learned the map on ten matches, fixed [the rules of the test](docs/analysis-pl
 ![Four findings on ten unseen matches](docs/figures/evidence.png)
 
 1. **The map reads danger in matches it never saw** (8 of 10).
-2. **The worth is about the right size.** Each 1% went with 0.9% more danger while he was away (range 0.4 to 1.4). Most of that is whether he is behind the ball.
+2. **The worth is about the right size.** For each 1% a run was worth, there was about 0.9% more danger while the man was away (range 0.4 to 1.4). Most of that comes from whether he is behind the ball.
 3. **Distance sets the run. Worth hardly does.** The farther from home, the harder they run (10 of 10). The man needed most came back (5 m closer or more) one time in three. Among men 12 m or more away, he came 4.4 m closer, the others 4.5 m.
-4. **On the map, level with the ball counts.** Five metres back go with about 1.6% less danger for a man ahead of the ball. Once he is behind it, next to nothing.
+4. **On the map, level with the ball counts.** For a man still ahead of the ball, five metres back go with about 1.6% less danger. Once he is behind it, almost nothing changes.
 
-The first, and the distance part of the third, were planned. I checked the rest afterwards on the same matches, so trust it a little less.
+I planned the first, and the distance part of the third, before the test. The rest I checked afterwards on the same matches, so trust it a little less.
 
 ## What didn't work
 
-- The map reads danger no better than simple pitch control or counting the men behind the ball. But a count can't tell you who.
-- The best simple rule I tried picks the same man in 40% of losses. I can't prove the map's man is the better choice.
-- I expected no link between speed and worth. There is a slight one, the wrong way round.
-- Without the map, in all 20 matches, men getting back in line did not go with less danger. In the planned test, a man's extra effort didn't either.
+- **It reads danger no better than simpler methods,** like counting the men behind the ball. But a count can't tell you who.
+- **It shows where danger is usually lower, not that the run causes it.** When men did run back, the danger didn't clearly drop. So use it to choose which clips to watch.
 
-All numbers, good and bad: [docs/results.md](docs/results.md).
+Every test, including the ones that failed: [docs/results.md](docs/results.md).
 
 ## Before you trust it
 
-It doesn't know your plan. Maybe your striker was told to stay up. It shows which positions went with less danger, not that a run would have stopped the attack. Even in good order, players are about 9 m from home. More than a third of the positions are estimates, marked on the page. One league, 20 matches. So a number is a reason to open the clip.
+It doesn't know your plan. Maybe your striker was told to stay up. Even in good order, players are about 9 m from home. More than a third of the positions are estimates, marked on the page. One league, 20 matches. So a number is a reason to open the clip.
 
 ## Build on it
 
