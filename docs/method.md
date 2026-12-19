@@ -33,7 +33,7 @@ By construction, men high up the pitch have the most to give. So "it is usually 
 
 ## Why not a simple rule?
 
-Because a rule and the map choose different men. The best rule we tried, "the man farthest from home among those ahead of the ball", names the map's man in 40% of losses ([results](results.md)). An example, not evidence: Auckland FC v Central Coast Mariners, 28:29 (`othernine review 2007721`, then add `#1.15` to the address). N. Moreno is the farthest from home (24 m) and the farthest ahead of the ball (9 m). But he is in the middle, and the ball is on the other wing. L. Rogerson is nearly as far away (21 m from home, 9 m ahead) on the side of the ball. The map prices their runs at 3.4% and 9.8%.
+Because a rule and the map choose different men. The best rule we tried, "the man farthest from home among those ahead of the ball", names the map's man in 40% of losses ([results](results.md)). An example, not evidence: Auckland FC v Central Coast Mariners, 28:29 (`othernine review 2007721`, then add `#1.15` to the address). N. Moreno is the farthest from home (24 m) and the farthest ahead of the ball (9 m). But he is in the middle, and the ball is on the other wing. L. Rogerson is nearly as far away (21 m from home, 9 m ahead) on the side of the ball. On the map their runs are worth 3.4% and 9.8%.
 
 This shows what the map adds. It does not show that its man is the better choice, and in 55% of losses the next man is less than one point behind. The page then says "close call".
 

@@ -46,7 +46,7 @@ The planned test is about all twenty men together. The review names one man. So 
 | The same, men behind the ball fixed too | +0.012 [-0.006, +0.030] | 7 of 10 | 0.169 |
 | % more danger for each 1% of worth | +0.915 [+0.431, +1.399] | 9 of 10 | 0.002 |
 
-- **The size is about right.** For each 1% the map charges for him, the danger that followed was 0.9% higher (range 0.4 to 1.4).
+- **The size is about right.** For each 1% his run was worth, the danger that followed was 0.9% higher (range 0.4 to 1.4).
 - **Most of it is whether he is behind the ball.** With the number of men behind the ball held fixed too, the link is no longer clear.
 - It is a link between positions and danger. It does not show that one run stops an attack.
 
