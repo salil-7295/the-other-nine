@@ -244,7 +244,7 @@
   const share = (v, n) => `${Math.round((100 * v) / Math.max(n, 1))}%`;
   const answer = () => {
     const n = team().numbers,
-      y = D.typical,
+      y = D.match.tracking_only === "guessed" ? null : D.typical, // guessed losses are another kind
       el = $("answer"),
       usual = (v, f = x => x) => (y ? ` Usual: ${f(v)}.` : "");
     if (!n.losses) {
@@ -263,7 +263,7 @@
       `<p class="big">After ${n.losses} losses, the player whose run home was worth most <b>came back ${times(n.came)}</b> and <b>did not come ${times(n.stayed)}</b>.</p>` +
       `<p class="small">"Came back" means at least 5 m closer to home in three seconds. The other ${times(some)} he came a little.${y ? ` Usual: ${share(y.came, 1)} come back, ${share(y.stayed, 1)} do not.` : ""} ` +
       `<button type="button" id="first">Start with ${f.clock}, ${esc(label(team(), fk))}</button></p>` +
-      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far he was from home when the ball was lost, and three seconds later. Averages.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""} In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.</span></div>` +
+      `<div class="facts"><div><b>${n.home_then.toFixed(0)} m, then ${n.home_after.toFixed(0)} m</b><span>How far he was from home when the ball was lost, and three seconds later. Averages.${y ? ` Usual: ${y.home_then.toFixed(0)} m, then ${y.home_after.toFixed(0)} m.` : ""}${n.upfield == null ? "" : ` In ${n.upfield} of ${n.losses} losses he was a midfielder or a forward.`}</span></div>` +
       `<div><b>${n.ahead ? `${n.level} of ${n.ahead} got back in line` : "Nobody caught ahead of the ball"}</b><span>${n.ahead ? `Players ahead of the ball who were level with that spot three seconds later: ${share(n.level, n.ahead)}.${y ? ` Usual: ${share(y.level, 1)}.` : ""} ` : ""}On the map these metres count most. The runs did not prove it, so check the clip.</span></div>` +
       `<div><b>${blind ? `${n.losses} losses reviewed` : `${n.shots} shot${n.shots === 1 ? "" : "s"} against${n.goals ? `, ${n.goals} goal${n.goals === 1 ? "" : "s"}` : ""}`}</b><span>${blind ? "Tracking data does not say which attacks ended in a shot." : `from the same attack, within 15 seconds of the loss.${y ? ` Usual: ${(y.shots * n.losses).toFixed(0)} from this many losses.` : ""}`} Not in this review: ${team().set_pieces} losses within 15 seconds of a set piece or kick-off, and ${others} that were over within three seconds or had too few players to compare.</span></div></div>` +
       `<p class="proof"><b>Worth 5%</b> means this: with a defender at the end of that run, and not at its start, attacks are usually about 5% less dangerous. A 4.0% chance of a goal becomes 3.8%. It is a link, not proof that his run would have stopped the attack.</p>` +
@@ -375,6 +375,9 @@
         "DM",
         "LDM",
         "RDM",
+        "CM",
+        "LCM",
+        "RCM",
         "LM",
         "RM",
         "AM",
@@ -391,9 +394,10 @@
           `<button type="button" data-p="${p}" aria-pressed="${S.who === p}"><b>${esc(team().players[p].name)}</b><i>${a.length}</i></button>`,
       )
       .join("");
+    const named = [...by].every(([p]) => back(p) >= 0);
     $("whosub").innerHTML = a
       ? `<b>${esc(man.name)}</b>, ${esc(man.position)}: the run worth most was his in ${a.length} ${a.length === 1 ? "loss" : "losses"}. On average ${avg(a, "home_then")} m from home, three seconds later ${avg(a, "home_after")} m. Players high up the pitch come up more often. That is their position, not a grade.`
-      : "From the back to the front. The number says in how many losses his run home was worth most. Pick a name to see only those.";
+      : `${named ? "From the back to the front. " : ""}The number says in how many losses his run home was worth most. Pick a name to see only those.`;
     $("who")
       .querySelectorAll("button")
       .forEach(
@@ -815,7 +819,9 @@
     .querySelectorAll("button")
     .forEach((b, k) => (b.onclick = () => choose(k)));
   $("foot").textContent =
-    `Made with othernine, free and open source. The map was learned on ten matches and tested on ten others. Data: SkillCorner Open Data, A-League 2024/25.`;
+    `Made with othernine, free and open source. The map was learned on ten matches and tested on ten others${M.tracking_only ? ", all from" : ". Data:"} SkillCorner Open Data, A-League 2024/25.${M.tracking_only ? " This match comes from other tracking data." : ""}`;
+  document.querySelectorAll(".events").forEach(e => (e.hidden = !!M.tracking_only));
+  document.querySelectorAll(".tracking").forEach(e => (e.hidden = !M.tracking_only));
   const deep = location.hash.match(/^#(\d+)\.(\d+)$/),
     k = deep ? Math.min(+deep[1], D.teams.length) - 1 : 0;
   choose(k, deep && D.teams[k].moments[+deep[2] - 1] ? +deep[2] - 1 : undefined);

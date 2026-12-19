@@ -45,6 +45,8 @@ A player loses the ball at his feet, or his pass is cut out, with the ball stayi
 
 `othernine.adapters.from_kloppy` turns a [kloppy](https://kloppy.pysport.org) tracking dataset into a match. Give it your own list of losses, or let it guess them from the positions. Guessing finds about 70% of the losses in SkillCorner's events, and a little more than half of what it finds is in them. So a page made that way carries a warning, and shots are not shown. It was measured on SkillCorner data only.
 
+The page was also made from one open match each from Metrica and Sportec. It works with both, and leaves out what the data does not say, such as names or positions. How good the numbers are on their data is not measured.
+
 ## What we tried and dropped (on the ten fitting matches)
 
 - **Distance from the usual shape.** This was the first version of the project. It adds almost nothing to the number of men behind the ball.

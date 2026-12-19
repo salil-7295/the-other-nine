@@ -26,7 +26,7 @@
       <p class="sub">Each dot is one loss and the player whose run home was worth most. Pick a dot, a name or a clip.</p>
     </div>
     <div class="plot"><svg id="dots" role="img" aria-label="Every loss: how much the run home was worth, and how much closer the player got"></svg><div class="tip" id="tip" hidden></div>
-      <p class="key"><span><i class="dot none"></i>no shot</span><span><i class="dot shot"></i>a shot followed</span><span><i class="dot cam"></i>camera did not see him</span></p></div>
+      <p class="key"><span class="events"><i class="dot none"></i>no shot</span><span class="events"><i class="dot shot"></i>a shot followed</span><span class="events"><i class="dot cam"></i>camera did not see him</span></p></div>
     <div class="who"><h3>Whose run was it?</h3><div id="who"></div><p id="whosub"></p></div>
     <div class="desk">
       <div class="clips">
@@ -48,7 +48,7 @@
         <div class="bar switches">
           <button id="try" type="button" aria-pressed="false">Try it: move a player</button>
           <button id="heatmap" type="button" aria-pressed="false">Show where a man is worth most</button>
-          <span class="legend"><i class="dot us"></i>the others <i class="dot went"></i>went to the ball <i class="dot guess"></i>off camera, estimated <i class="dot them"></i>opponent</span>
+          <span class="legend"><i class="dot us"></i>the others <i class="dot went"></i>went to the ball <span class="events"><i class="dot guess"></i>off camera, estimated </span><i class="dot them"></i>opponent</span>
         </div>
         <p class="live" id="live" aria-live="polite"></p>
       </div>
@@ -80,7 +80,8 @@
       <h2>What it cannot tell you</h2>
       <p><b>It does not know your plan.</b> If your striker stays up for the counter, that is a choice. Then a high number is not a mistake.</p>
       <p><b>It does not prove the run would have stopped the attack.</b> It shows which positions went with less danger. Players also run harder when they see danger.</p>
-      <p><b>More than a third of the positions are estimates,</b> because the TV camera did not show the player. They have a dashed edge. Check those on video.</p>
+      <p class="tracking" hidden><b>Your data may differ.</b> The map was learned on SkillCorner data. Other providers can place players and the ball a little differently, and some fill in players the camera missed without saying so.</p>
+      <p class="events"><b>More than a third of the positions are estimates,</b> because the TV camera did not show the player. They have a dashed edge. Check those on video.</p>
       <p><b>One league, ten matches.</b> The thin line behind each bar shows how far the number moves when the map is learned again without one of its matches.</p>
     </div>
   </section>

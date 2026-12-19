@@ -28,7 +28,7 @@ from kloppy.domain.services.frame_factory import create_frame
 from othernine import find_losses
 from othernine.adapters import from_kloppy
 from othernine.losses import possessions_of, pressers
-from othernine.review import review_data
+from othernine.review import review_data, team_numbers
 
 RATE = 25               # frames a second: the ten a second of a Match have to be picked
 SECONDS, HALF = 20, 201  # a half lasts 0.0 to 20.0 s: 201 frames of a Match
@@ -162,6 +162,16 @@ def test_the_review_can_be_built(value_map):
                        value_map)
     assert data["match"]["home"] == "Reds" and data["match"]["score"] == [1, 0]
     assert data["match"]["tracking_only"] == "guessed"                     # the page says so
+
+
+def test_no_positions_means_no_claim_about_them():
+    """Some providers do not say who is a midfielder; the page must not count what nobody knows."""
+    moment = {"nine": [dict(p=0, home_then=12.0, home_after=6.0)], "key": 0, "ahead": 1, "level": 1,
+              "shot": False, "goal": False}
+    assert team_numbers([moment], ["CM"])["upfield"] == 1
+    assert team_numbers([moment], ["LB"])["upfield"] == 0
+    assert team_numbers([moment], ["player"])["upfield"] is None
+    assert team_numbers([moment], ["SUB"])["upfield"] is None
 
 
 def test_a_pass_cut_out_was_lost_by_the_man_who_played_it():

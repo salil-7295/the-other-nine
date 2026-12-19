@@ -12,7 +12,7 @@ import pandas as pd
 
 from .io import FPS, Match, load_match
 from .losses import find_losses, to_review
-from .roles import DEFENDERS, line_of, name_of
+from .roles import DEFENDERS, LINE, line_of, name_of
 from .runs import HOME_SPEED, SECONDS, loss_runs
 from .spots import UsualSpots, usual_spots
 from .valuemap import ValueMap
@@ -138,8 +138,9 @@ def team_numbers(moments: list[dict[str, Any]], roles: list[str]) -> dict[str, A
     keys = [m["nine"][m["key"]] for m in moments]
     if not keys:
         return {"losses": 0}
+    named = all(roles[k["p"]] in LINE for k in keys)     # some data has no positions
     return {"losses": len(keys),
-            "upfield": sum(line_of(roles[k["p"]]) not in DEFENDERS for k in keys),
+            "upfield": sum(line_of(roles[k["p"]]) not in DEFENDERS for k in keys) if named else None,
             "home_then": round(float(np.mean([k["home_then"] for k in keys])), 1),
             "home_after": round(float(np.mean([k["home_after"] for k in keys])), 1),
             "came": sum(_closer(k) >= CAME_M for k in keys),
