@@ -6,7 +6,7 @@
 
 Every time a team loses the ball, `othernine` works out how much each player's run home is worth. It names who was needed most, and shows if he came. One match becomes one HTML page that works offline.
 
-**[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match)
+**[Watch the film](https://www.youtube.com/watch?v=2wKVdB7hGsw)** (3 minutes) · **[Open the demo](https://salil-7295.github.io/the-other-nine/)** (an invented match)
 
 ## One player, two moments
 
