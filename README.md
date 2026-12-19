@@ -24,7 +24,7 @@ Python 3.10 or newer, in a clean environment:
 
 ```bash
 python -m venv env && source env/bin/activate    # Windows: env\Scripts\activate
-pip install git+https://github.com/salil-7295/the-other-nine
+pip install othernine
 othernine demo --open              # invented match, no download
 othernine review 1996436 --open    # the match above: real data, 90 MB once
 othernine matches                  # lists all 20 real matches

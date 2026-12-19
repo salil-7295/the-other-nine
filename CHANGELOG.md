@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (18 December 2026)
+## 0.2.0 (19 December 2026)
 
 A new question and a new tool: what is each run home worth after the ball is lost?
 
