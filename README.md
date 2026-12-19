@@ -95,7 +95,13 @@ write_review(from_kloppy(dataset, losses=[(1, 312.4, "home"), (2, 95.0, "away")]
 
 ## References
 
-[Umemoto & Fujii (2023)](https://blogarchive.statsbomb.com/uploads/2023/10/Evaluation-of-Team-Defense-Positioning-by-Computing-Counterfactuals-Using-StatsBomb-360-Data.pdf) and [Kim et al. (2025)](https://arxiv.org/abs/2512.10355) value a defender's position. [Llana et al. (2022)](https://arxiv.org/abs/2204.02313) and [Gregory et al. (2024)](https://doi.org/10.1371/journal.pone.0308749) value a run. [More](docs/method.md#literature).
+1. [Umemoto & Fujii (2023)](https://blogarchive.statsbomb.com/uploads/2023/10/Evaluation-of-Team-Defense-Positioning-by-Computing-Counterfactuals-Using-StatsBomb-360-Data.pdf): moving defenders to better positions.
+2. [Kim et al. (2025)](https://arxiv.org/abs/2512.10355): giving defenders credit for what they prevent.
+3. [Llana et al. (2022)](https://arxiv.org/abs/2204.02313): what physical effort is worth.
+4. [Gregory et al. (2024)](https://doi.org/10.1371/journal.pone.0308749): what fast runs are worth.
+5. [Bauer & Anzer (2021)](https://link.springer.com/article/10.1007/s10618-021-00763-7): finding the press after a loss.
+
+Full list: [docs/method.md](docs/method.md#literature).
 
 ## Data and licence
 
